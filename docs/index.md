@@ -29,7 +29,7 @@ is running, the same pages are browsable at `/docs/`.
 
 ## Running it
 
-16. [Management commands](commands.md): `templates_pro_validate`, `templates_pro_samples`, `seed_demo`
+16. [Management commands](commands.md): `templates_pro_validate`, `templates_pro_samples`, `templates_pro_uninstall`, `seed_demo`
 17. [Operations](operations.md): schema changes, caching, performance, upgrades, backups
 18. [Troubleshooting](troubleshooting.md): symptoms, causes and fixes
 

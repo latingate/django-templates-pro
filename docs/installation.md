@@ -116,38 +116,31 @@ reinstall finds the templates, blocks and constants again. To remove everything,
 clean up **before** uninstalling, while `templates_pro` is still in
 `INSTALLED_APPS`:
 
-1. Delete the stored files of generated documents, if you do not need them.
-   They are in the storage set by `STORAGE`, under `UPLOAD_TO`
-   (`templates_pro/generated/` in `MEDIA_ROOT` by default). Deleting a
-   `GeneratedDocument` row does not delete its file.
-
-2. Drop the tables:
+1. Run the cleanup command. It asks for confirmation first:
 
    ```bash
-   python manage.py migrate templates_pro zero
+   python manage.py templates_pro_uninstall
    ```
 
-   This removes the four tables (`templates_pro_siteconstant`,
+   It deletes the stored files of generated documents (`--keep-files` leaves
+   them), drops the four tables (`templates_pro_siteconstant`,
    `templates_pro_templateblock`, `templates_pro_documenttemplate`,
-   `templates_pro_generateddocument`) and the package's rows in
-   `django_migrations`.
+   `templates_pro_generateddocument`), and removes the package's rows in
+   `django_migrations`, its content types and its permissions. See
+   [commands.md](commands.md#templates_pro_uninstall).
 
-3. Remove the package from the project: `"templates_pro"` (and
+2. Remove the package from the project: `"templates_pro"` (and
    `"templates_pro.samples"`) from `INSTALLED_APPS`, the `TEMPLATES_PRO` setting,
    the `include("templates_pro.urls")` line, your `doctemplate_types.py` modules
-   and every call to `templates_pro.services`.
+   and every call to `templates_pro.services`. Do not run `migrate` before this
+   step: it would create the tables again.
 
-4. Remove the leftover content types and permissions, then the package:
-
-   ```bash
-   python manage.py remove_stale_contenttypes --include-stale-apps
-   pip uninstall django-templates-pro
-   ```
+3. `pip uninstall django-templates-pro`
 
 ### If the package is already uninstalled
 
-The migrations left with the package, so `migrate templates_pro zero` no longer
-works. Either reinstall it temporarily and follow the steps above, or drop the
+The migrations left with the package, so the cleanup command no longer
+exists. Either reinstall the package temporarily and follow the steps above, or drop the
 tables by hand, in this order (each table is referenced by the one before it):
 
 ```sql
@@ -160,5 +153,6 @@ DELETE FROM django_migrations WHERE app = 'templates_pro';
 
 Do not skip the last line: if the rows stay in `django_migrations`, a later
 reinstall believes the tables exist, `migrate` creates nothing and every page
-fails with "no such table". Then run
+fails with "no such table". Stored files are in the storage set by `STORAGE`,
+under `UPLOAD_TO` (`templates_pro/generated/` in `MEDIA_ROOT` by default). Then run
 `python manage.py remove_stale_contenttypes --include-stale-apps`.

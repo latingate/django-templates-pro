@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **New command `templates_pro_uninstall`.** Run it before `pip uninstall`: it deletes the
+  stored files of generated documents (`--keep-files` leaves them), drops the package's
+  tables and removes its content types, permissions, migration records and cache entries.
+  It asks for confirmation (`--noinput` skips the question) and refuses to run when another
+  app's migrations depend on the package.
+- Docs: an "Uninstalling" section in the installation page.
+
 ## 0.4.0 — 2026-11-16
 
 **Text direction per paragraph.** Also includes 0.3.2, which was tagged but not published

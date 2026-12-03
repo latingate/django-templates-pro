@@ -1,11 +1,12 @@
 # Management commands
 
-The package adds two `manage.py` commands. The demo project adds a third.
+The package adds three `manage.py` commands. The demo project adds a fourth.
 
 | Command | Comes with | Purpose |
 |---|---|---|
 | [`templates_pro_validate`](#templates_pro_validate) | the package | check (and re-compile) every template and block |
 | [`templates_pro_samples`](#templates_pro_samples) | the package, with `templates_pro.samples` installed | load or remove the starter content |
+| [`templates_pro_uninstall`](#templates_pro_uninstall) | the package | delete the package's data before `pip uninstall` |
 | [`seed_demo`](#seed_demo) | the demo project (`example/`) | load the demo content and records |
 
 Django's own `check` command also reports configuration problems; the IDs
@@ -68,6 +69,45 @@ Only items with a `sample-` slug are ever changed or deleted. A sample
 template becomes its type's default only when the type has no default yet.
 See [samples.md](samples.md#packaged-samples) for what is loaded and how to
 use it.
+
+## templates_pro_uninstall
+
+```bash
+python manage.py templates_pro_uninstall                # asks for confirmation
+python manage.py templates_pro_uninstall --keep-files   # leave the generated files in storage
+python manage.py templates_pro_uninstall --noinput      # no question (scripts)
+python manage.py templates_pro_uninstall --database other
+```
+
+Removes everything the package keeps outside its own code. Run it **before**
+`pip uninstall`, while `"templates_pro"` is still in `INSTALLED_APPS`. It first
+lists what it is about to delete and asks you to type `yes`; nothing can be
+undone, so take a backup first if the templates may be needed again
+([operations.md](operations.md#backups-and-portability)).
+
+In order, it:
+
+1. deletes the stored files of generated documents (skipped with `--keep-files`)
+2. deletes the package's content types, and with them its permissions and
+   admin log entries
+3. drops the four tables and the package's rows in `django_migrations`
+   (`migrate templates_pro zero`)
+4. clears the package's cache entries
+
+Then it prints the two steps left for you: remove the package from the
+project's settings and code, and run `pip uninstall django-templates-pro`. Do
+not run `migrate` in between: with the app still installed, it would create
+the tables again.
+
+The command stops without changing anything when another app has a migration
+that depends on `templates_pro`, typically a `ForeignKey` to
+`DocumentTemplate`. Dropping the tables would unapply that migration too, so
+remove the field and migrate first.
+
+A file that the storage cannot delete is reported and the cleanup continues.
+Empty folders under `UPLOAD_TO` are left in place. Running the command a second
+time is harmless. See
+[installation.md](installation.md#uninstalling) for the whole procedure.
 
 ## seed_demo
 
