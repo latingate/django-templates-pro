@@ -75,5 +75,5 @@ cd example && python manage.py runserver
 
 ## Releasing
 
-See [releasing.md](releasing.md): version, changelog, checks, build, smoke test, tag
-and upload to PyPI.
+See [releasing.md](releasing.md): version, changelog, checks, build, smoke test, tag,
+upload to PyPI and the GitHub release.

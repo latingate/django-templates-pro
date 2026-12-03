@@ -16,7 +16,8 @@ run from the repository root with the virtual environment active
 7. [Smoke-test the wheel](#7-smoke-test-the-wheel)
 8. [Tag the release](#8-tag-the-release)
 9. [Upload to PyPI](#9-upload-to-pypi)
-10. [Check the published release](#10-check-the-published-release)
+10. [Create the GitHub release](#10-create-the-github-release)
+11. [Check the published release](#11-check-the-published-release)
 
 ## One-time setup
 
@@ -155,9 +156,6 @@ If you commit again before uploading, rebuild (step 6) and move the tag:
 `git tag -f v0.3.1 && git push -f origin v0.3.1`. Only move a tag before the version
 is on PyPI.
 
-Optional: create a GitHub release from the tag, with the changelog section as text:
-`gh release create v0.3.1 --title 0.3.1 --notes "..." dist/*`.
-
 ## 9. Upload to PyPI
 
 ```bash
@@ -168,11 +166,43 @@ twine upload dist/*
 [TestPyPI](https://test.pypi.org/) (a separate account and token):
 `twine upload --repository testpypi dist/*`.
 
-## 10. Check the published release
+## 10. Create the GitHub release
+
+Every version has a page at
+<https://github.com/latingate/django-templates-pro/releases>. Create it after the
+upload, so the page never announces a version that is not on PyPI.
+
+Save the version's `CHANGELOG.md` section, without its `## 0.3.1 — ...` heading, in a
+file outside the repository, for example `/tmp/notes.md` (Windows:
+`$env:TEMP\notes.md`). Add an install line at the end:
+
+```markdown
+Install: `pip install django-templates-pro==0.3.1` · [PyPI](https://pypi.org/project/django-templates-pro/0.3.1/)
+```
+
+Then:
+
+```bash
+gh release create v0.3.1 --verify-tag --title 0.3.1 --notes-file /tmp/notes.md dist/*
+```
+
+- `--verify-tag` stops if the tag is not on GitHub yet (step 8), instead of creating
+  a new tag from whatever `master` is now.
+- `dist/*` attaches the wheel and the sdist: the same files that went to PyPI.
+  Windows (PowerShell): `(Get-Item dist\*)`.
+- The title is the bare version number, like the earlier releases.
+
+The new release is marked **Latest**. When you add a release for an older tag
+afterwards, pass `--latest=false` so it does not take that mark. To change the text
+later: `gh release edit v0.3.1 --notes-file /tmp/notes.md`.
+
+## 11. Check the published release
 
 - <https://pypi.org/project/django-templates-pro/> shows the new version, and the page
   text (from `README.md`) looks right. Keep README links absolute (GitHub URLs):
   relative links do not work on PyPI.
+- <https://github.com/latingate/django-templates-pro/releases> shows the new version as
+  **Latest**, with the two files attached.
 - A clean install gets it (PyPI can take a minute to update):
 
   ```bash
@@ -188,5 +218,6 @@ twine upload dist/*
 | `403 Forbidden` / invalid token | the token is wrong, expired or scoped to another project: create a new one |
 | a broken release is on PyPI | release a fixed patch version; on the release page, **Options → Yank** the broken one (pip then skips it unless the exact version is pinned) |
 | `refusing to allow an OAuth App to create or update workflow` on push | `gh auth refresh -h github.com -s workflow`, then push again |
+| `tag v0.3.1 doesn't exist` / `not found` on `gh release create` | the tag was not pushed: `git push origin v0.3.1` (step 8) |
 | `You have divergent branches` on pull | `git pull --rebase origin master` |
 | a CI job fails only on one Python/Django pair | check whether that Django version supports that Python; if not, exclude the pair in `.github/workflows/ci.yml` and `noxfile.py` |
