@@ -107,3 +107,58 @@ constants, add `"templates_pro.samples"` to `INSTALLED_APPS` and run
 ## Upgrading
 
 See [operations.md](operations.md#upgrading).
+
+## Uninstalling
+
+`pip uninstall django-templates-pro` removes only the Python files. The database
+tables, their rows and the stored documents stay where they are, so a later
+reinstall finds the templates, blocks and constants again. To remove everything,
+clean up **before** uninstalling, while `templates_pro` is still in
+`INSTALLED_APPS`:
+
+1. Delete the stored files of generated documents, if you do not need them.
+   They are in the storage set by `STORAGE`, under `UPLOAD_TO`
+   (`templates_pro/generated/` in `MEDIA_ROOT` by default). Deleting a
+   `GeneratedDocument` row does not delete its file.
+
+2. Drop the tables:
+
+   ```bash
+   python manage.py migrate templates_pro zero
+   ```
+
+   This removes the four tables (`templates_pro_siteconstant`,
+   `templates_pro_templateblock`, `templates_pro_documenttemplate`,
+   `templates_pro_generateddocument`) and the package's rows in
+   `django_migrations`.
+
+3. Remove the package from the project: `"templates_pro"` (and
+   `"templates_pro.samples"`) from `INSTALLED_APPS`, the `TEMPLATES_PRO` setting,
+   the `include("templates_pro.urls")` line, your `doctemplate_types.py` modules
+   and every call to `templates_pro.services`.
+
+4. Remove the leftover content types and permissions, then the package:
+
+   ```bash
+   python manage.py remove_stale_contenttypes --include-stale-apps
+   pip uninstall django-templates-pro
+   ```
+
+### If the package is already uninstalled
+
+The migrations left with the package, so `migrate templates_pro zero` no longer
+works. Either reinstall it temporarily and follow the steps above, or drop the
+tables by hand, in this order (each table is referenced by the one before it):
+
+```sql
+DROP TABLE templates_pro_generateddocument;
+DROP TABLE templates_pro_documenttemplate;
+DROP TABLE templates_pro_templateblock;
+DROP TABLE templates_pro_siteconstant;
+DELETE FROM django_migrations WHERE app = 'templates_pro';
+```
+
+Do not skip the last line: if the rows stay in `django_migrations`, a later
+reinstall believes the tables exist, `migrate` creates nothing and every page
+fails with "no such table". Then run
+`python manage.py remove_stale_contenttypes --include-stale-apps`.
