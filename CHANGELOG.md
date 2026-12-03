@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 — 2026-12-03
 
 - **New command `templates_pro_uninstall`.** Run it before `pip uninstall`: it deletes the
   stored files of generated documents (`--keep-files` leaves them), drops the package's
