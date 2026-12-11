@@ -39,4 +39,5 @@ is running, the same pages are browsable at `/docs/`.
 20. [Development](development.md): layout, tests, building the editor
 21. [Releasing](releasing.md): publishing a new version to PyPI, step by step
 22. [Editor bundle](../frontend/README.md): the TipTap source
-23. [Changelog](../CHANGELOG.md)
+23. [TipTap extensions](editor-extensions.md): the extensions in the editor, the others TipTap offers, and how to add one
+24. [Changelog](../CHANGELOG.md)

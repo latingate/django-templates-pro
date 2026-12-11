@@ -65,6 +65,7 @@
 .tp-select { height: 30px; border: 1px solid var(--tp-border); border-radius: 6px; background: var(--tp-bg);
   color: var(--tp-fg); font: inherit; font-size: 13px; padding: 0 6px; }
 .tp-select--narrow { width: 72px; }
+.tp-select--font { width: 148px; }
 .tp-color { width: 30px; height: 30px; padding: 3px; border: 1px solid var(--tp-border); border-radius: 6px;
   background: var(--tp-bg); cursor: pointer; }
 .tp-preset-compact .tp-btn--text span { display: none; }

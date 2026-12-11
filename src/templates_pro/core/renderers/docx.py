@@ -2,7 +2,7 @@
 
 Converts the sanitized HTML subset produced by the editor: paragraphs,
 headings, inline formatting (bold, italic, underline, strike, sub/sup,
-highlight, colour, font size), links, lists (nested), blockquotes, code,
+highlight, colour, font family and size), links, lists (nested), blockquotes, code,
 horizontal rules, tables (with colspan), images (data URIs or URLs allowed by
 the url_fetcher), page size/orientation/margins, running header/footer and
 page number fields.
@@ -21,7 +21,14 @@ import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
-from . import PageSettings, Renderer, RendererUnavailable, RenderInput
+from . import (
+    GENERIC_FONT_FAMILIES,
+    PageSettings,
+    Renderer,
+    RendererUnavailable,
+    RenderInput,
+    font_families,
+)
 
 # ---------------------------------------------------------------------------
 # A tiny DOM
@@ -132,6 +139,20 @@ def _parse_length_mm(value: str) -> float | None:
     return {"mm": n, "cm": n * 10, "in": n * 25.4, "pt": n * 25.4 / 72, "px": n * 25.4 / 96}[unit]
 
 
+#: Word has no font fallback list, so a generic family becomes a font Word always has.
+_GENERIC_FONTS = {"serif": "Times New Roman", "sans-serif": "Arial", "monospace": "Courier New"}
+
+
+def _font_name(value: str) -> str | None:
+    """The font Word gets for a CSS ``font-family`` value: its first usable family."""
+    for name in font_families(value):
+        if name not in GENERIC_FONT_FAMILIES:
+            return name
+        if name in _GENERIC_FONTS:
+            return _GENERIC_FONTS[name]
+    return None
+
+
 def _font_size_pt(value: str) -> float | None:
     m = re.match(r"^\s*([\d.]+)\s*(pt|px|em|rem)?\s*$", value or "")
     if not m:
@@ -152,6 +173,7 @@ class _Fmt:
     code: bool = False
     color: object = None
     size: float | None = None
+    font: str | None = None
     href: str | None = None
 
     def with_(self, **kw) -> _Fmt:
@@ -362,6 +384,8 @@ class _Converter:
                 f = f.with_(color=_parse_color(st["color"]))
             if st.get("font-size"):
                 f = f.with_(size=_font_size_pt(st["font-size"]))
+            if st.get("font-family"):
+                f = f.with_(font=_font_name(st["font-family"]) or f.font)
             if tag == "a" and node.attrs.get("href"):
                 f = f.with_(href=node.attrs["href"])
             if tag == "br":
@@ -381,6 +405,7 @@ class _Converter:
 
     def add_run(self, p, text: str, f: _Fmt):
         from docx.enum.text import WD_COLOR_INDEX
+        from docx.oxml.ns import qn
         from docx.shared import Pt
 
         if f.href:
@@ -401,6 +426,12 @@ class _Converter:
             run.font.highlight_color = WD_COLOR_INDEX.YELLOW
         if f.code:
             run.font.name = "Courier New"
+        elif f.font:
+            run.font.name = f.font  # Latin text (w:ascii, w:hAnsi)
+            # Hebrew/Arabic and East Asian text read their font from these two.
+            fonts = run._r.get_or_add_rPr().get_or_add_rFonts()
+            fonts.set(qn("w:cs"), f.font)
+            fonts.set(qn("w:eastAsia"), f.font)
         if f.color is not None:
             run.font.color.rgb = f.color
         if f.size:
@@ -433,6 +464,11 @@ class _Converter:
         link.set(qn("r:id"), r_id)
         run = OxmlElement("w:r")
         rpr = OxmlElement("w:rPr")
+        if f.font and not f.code:
+            fonts = OxmlElement("w:rFonts")
+            for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+                fonts.set(qn(attr), f.font)
+            rpr.append(fonts)
         color = OxmlElement("w:color")
         color.set(qn("w:val"), "0563C1")
         u = OxmlElement("w:u")

@@ -29,6 +29,7 @@ TEMPLATES_PRO = {
 | `ALLOWED_URL_PREFIXES` | `[]` | remote URL prefixes allowed for images (and CSS with WeasyPrint) in PDF/DOCX |
 | `PREVIEW_PERMISSION` | `"templates_pro.change_documenttemplate"` | required for preview endpoints (`None` = any logged-in user) |
 | `EDITOR` | `{"preset": "full", "skin": "default", "height": 460}` | widget defaults |
+| `FONTS` | eight entries, from `'Arial, "Noto Sans", "Noto Sans Hebrew", sans-serif'` to `'"Libertinus Serif", Georgia, serif'` | the editor's font list: CSS `font-family` values, or `{"label": ..., "family": ...}`; `[]` hides the list ([editor.md](editor.md#fonts)) |
 | `STORAGE` | `None` | `STORAGES` alias for generated files (`None` = default storage) |
 | `UPLOAD_TO` | `"templates_pro/generated/%Y/%m/"` | strftime path for generated files |
 | `CACHE_ALIAS` | `"default"` | cache used for block/constant version tokens |
@@ -41,5 +42,6 @@ TEMPLATES_PRO = {
 | `templates_pro.E002` | `DEFAULT_OUTPUT_FORMATS` lists a disabled format |
 | `templates_pro.E003` | a theme's CSS file cannot be found |
 | `templates_pro.E004` | `DEFAULT_THEME` is unknown |
+| `templates_pro.E005` | an entry of `FONTS` is not a usable `font-family` value |
 | `templates_pro.W001` | an enabled format's library is not available (e.g. `PDF_ENGINE = "weasyprint"` without Pango) |
 | `templates_pro.W002` | no template types are registered |

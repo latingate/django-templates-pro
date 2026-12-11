@@ -60,6 +60,9 @@ itself a programming language, so the same rule as for Jinja applies:
 - Values emitted as code (colours, sizes, column widths, spans, page setup)
   are produced by the converter after strict validation. Anything else is
   dropped.
+- Font names from a `font-family` style are checked one by one (letters,
+  digits, spaces, `.`, `-`, `_`) and written as string literals too. A name
+  that fails the check is left out.
 - Each PDF compiles in a fresh temporary folder that holds only the generated
   file and its images. Typst cannot read outside that root and has no network
   access.

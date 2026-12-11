@@ -144,7 +144,7 @@ TEMPLATES_PRO = {"PDF_ENGINE": "weasyprint"}   # default: "typst"
 **How Typst output is made:** Typst doesn't read HTML, so the package
 converts the editor's HTML (a small, known subset) into Typst markup. It
 supports headings, paragraphs and alignment, bold, italic, underline,
-strike-through, sub/superscript, highlight, text colour and size, links,
+strike-through, sub/superscript, highlight, text colour, font and size, links,
 lists (nested, numbered with a start), quotes, code, horizontal lines, tables
 (header rows repeat on each page; merged cells; cell fill), images, and
 header/footer blocks with page numbers. The template's *Extra CSS* does not
@@ -155,6 +155,10 @@ bundles Libertinus Serif (which also has Hebrew), so output looks the same on
 every machine. Installed system fonts are used too, unless
 `TYPST_IGNORE_SYSTEM_FONTS` is `True`. Add your own font folders with
 `TYPST_FONT_PATHS` and name the fonts in a theme's `font` value.
+
+Text with a font chosen in the editor uses the first font of that choice that
+Typst has, then the theme's fonts. DOCX stores the name of the first font.
+[editor.md](editor.md#fonts) has the details for each output.
 
 ## Themes
 

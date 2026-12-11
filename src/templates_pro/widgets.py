@@ -18,6 +18,8 @@ Options:
 ``direction_field`` name of a form field holding the direction (editor follows it)
 ``locale_field``   name of a form field holding the locale (used when direction is auto)
 ``toolbar``        explicit list of toolbar items, overriding the preset
+
+The font list of the ``fontFamily`` toolbar item comes from ``TEMPLATES_PRO["FONTS"]``.
 """
 
 from __future__ import annotations
@@ -26,14 +28,45 @@ from django import forms
 from django.urls import NoReverseMatch, reverse
 
 from .conf import tp_settings
-from .core.compiler import DYNAMIC_VALUES
+from .core.compiler import DYNAMIC_VALUES, clean_style
 from .core.formatting import CONDITION_OPS, DATE_STYLES, TEXT_CASES
+from .core.renderers import font_families
 
 EDITOR_JS = "templates_pro/editor/templates-pro-editor.js"
 EDITOR_CSS = "templates_pro/editor/templates-pro-editor.css"
 
 COMMON_CURRENCIES = ["USD", "EUR", "GBP", "ILS", "CHF", "JPY", "CAD", "AUD", "SEK", "NOK", "DKK",
                      "PLN", "CZK", "INR", "CNY", "BRL", "MXN", "ZAR"]
+
+
+def parse_fonts(entries) -> tuple[list[dict[str, str]], list[str]]:
+    """Turn ``TEMPLATES_PRO["FONTS"]`` into the editor's font list. Returns (choices, errors).
+
+    An entry is a CSS ``font-family`` value such as ``'Arial, "Noto Sans", sans-serif'`` (its
+    first name is the label) or ``{"label": ..., "family": ...}``. A choice is
+    ``{"label": ..., "value": ...}``. An entry is refused when the sanitiser would not store
+    its value, or when one of its names is not a plain font name that PDF and DOCX can use.
+    """
+    choices, errors = [], []
+    if isinstance(entries, (str, bytes, dict)):  # a lone value: its characters are not fonts
+        return choices, [f"{entries!r} must be a list of font-family values"]
+    for entry in entries or []:
+        is_dict = isinstance(entry, dict)
+        family = " ".join(str((entry.get("family") if is_dict else entry) or "").split())
+        names = font_families(family)
+        parts = [part for part in family.split(",") if part.strip()]
+        if (not names or len(names) != len(parts)
+                or clean_style(f"font-family: {family}") != f"font-family: {family}"):
+            errors.append(f"{entry!r} is not a usable font-family value")
+            continue
+        label = str(entry.get("label") or "") if is_dict else ""
+        choices.append({"label": label or names[0], "value": family})
+    return choices, errors
+
+
+def font_choices() -> list[dict[str, str]]:
+    """The fonts the editor offers; unusable entries are left out (``manage.py check`` names them)."""
+    return parse_fonts(tp_settings.FONTS)[0]
 
 
 def editor_config(*, preset=None, skin=None, template_type=None, type_field=None,
@@ -90,6 +123,7 @@ def editor_config(*, preset=None, skin=None, template_type=None, type_field=None
         "dynamic": [{"key": k, "label": str(v["label"]), "type": v["type"]}
                     for k, v in DYNAMIC_VALUES.items()],
         "themes": [{"key": k, "label": label} for k, label in theme_choices()],
+        "fonts": font_choices(),
         "formats": {
             "dateStyles": list(DATE_STYLES),
             "textCases": list(TEXT_CASES),

@@ -219,10 +219,10 @@ never `settings` or a file name.
 |---|---|
 | `/` | **Sample Generated Documents**: every template, with links that render it for real records in each enabled format |
 | `/doc/<slug>/<pk>.<fmt>` | one document, e.g. `/doc/invoice-standard/1.pdf` |
-| `/editors/` | the editor widget in every preset and skin, a custom toolbar, and a Hebrew right-to-left editor with the text direction button (login required) |
+| `/editors/` | the editor widget in every preset and skin (the `full` preset has the font list), a custom toolbar, and a Hebrew right-to-left editor with the text direction button (login required) |
 | `/my-letter/` | a page where a non-admin user writes a template and renders it for a chosen customer (login required) |
 | `/pages/edit/`, `/pages/view/?page_slug=…` | pages stored in files: a form with the editor that saves `<slug>.dtp`, with a list to reopen a stored page, and the page that shows it ([tutorial](tutorial-file-pages.md)) |
-| `/docs/` | this documentation, rendered from the repository's Markdown files |
+| `/docs/` | this documentation, rendered from the repository's Markdown files, with a search box in the side bar |
 | `/admin/` | templates, blocks, constants, generated documents, and the demo's own records |
 
 ### The demo records

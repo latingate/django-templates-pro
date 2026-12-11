@@ -127,6 +127,97 @@ def test_links_to_the_demo_follow_its_address(monkeypatch):
     assert '<a href="/docs/rendering/#the-services-api">rendering.md</a>' in body
 
 
+@pytest.fixture
+def docs_module(monkeypatch):
+    pytest.importorskip("django")
+    module = _load_docs()
+    monkeypatch.setattr(module, "reverse", lambda name, args: f"/docs/{args[0]}/")
+    return module
+
+
+def test_sections_have_the_anchors_of_the_converted_page(docs_module):
+    """Search results link to page#anchor: the anchors must be the ones the page gets."""
+    source = "\n".join(["intro", "", "# One", "text", "", "```", "# not a heading", "```",
+                        "## Two `x`", "", "## Two `x`", "last", ""])
+    parts = markdown.sections(source)
+    assert [(anchor, title) for anchor, title, _ in parts] == [
+        ("", ""), ("one", "One"), ("two-x", "Two x"), ("two-x-1", "Two x")]
+    assert parts[0][2][0] == "intro" and "# not a heading" in parts[1][2] and "last" in parts[3][2]
+    for doc in docs_module.catalogue():
+        text = (REPO / doc.path).read_text(encoding="utf-8")
+        md = markdown.Markdown()
+        md.convert(text)
+        assert [a for a, _, _ in markdown.sections(text)][1:] == [a for _, a, _ in md.toc], doc.path
+
+
+def test_search_ranks_and_links(docs_module, tmp_path, monkeypatch):
+    """Every word must be in the part; titles and headings count more than text."""
+    (tmp_path / "fonts.md").write_text("\n".join([
+        "# Fonts", "", "Intro about typefaces.", "",
+        "## Font paths", "", "- Set `TYPST_FONT_PATHS` to a **folder**.", "",
+        "## Other", "", "A font is mentioned here once, and paths in a later line.", "paths", "",
+        "## Items", "", "`undo redo needleItem bold", "italic` and **more", "text**", "",
+    ]), encoding="utf-8")
+    (tmp_path / "other.md").write_text("\n".join([
+        "# Settings", "", "| `TYPST_FONT_PATHS` | `[]` | extra font folders |", "",
+        "## Code", "", "```python", "# font: not a heading", "```", "",
+    ]), encoding="utf-8")
+    monkeypatch.setattr(docs_module, "REPO", tmp_path)
+    docs = [docs_module.Doc("fonts.md", "fonts", "Fonts", "A"),
+            docs_module.Doc("other.md", "other", "Settings", "A"),
+            docs_module.Doc("missing.md", "missing", "Missing", "A")]  # unreadable: skipped
+
+    hits = docs_module.search("  FONT   paths ", docs)
+    assert [hit.url for hit in hits] == [
+        "/docs/fonts/#font-paths", "/docs/fonts/#other", "/docs/other/#settings"]
+    assert [hit.heading for hit in hits] == ["Font paths", "Other", "Settings"]
+    # the line that holds all the words, as text: no list mark, code ticks or emphasis marks
+    assert hits[0].snippet == "Set TYPST_<mark>FONT</mark>_<mark>PATHS</mark> to a folder."
+    assert hits[2].snippet == ("TYPST_<mark>FONT</mark>_<mark>PATHS</mark> [] extra "
+                               "<mark>font</mark> folders")
+    # a word in the page title lifts every part of that page; code is searched too
+    assert [hit.url for hit in docs_module.search("font", docs)] == [
+        "/docs/fonts/#font-paths", "/docs/fonts/#fonts", "/docs/fonts/#other",
+        "/docs/other/#settings", "/docs/other/#code"]
+    # a match in the heading only still shows how the part starts
+    assert docs_module.search("other", docs)[0].snippet.startswith("A font is mentioned")
+    assert docs_module.search("font zzz", docs) == []
+    assert docs_module.search("", docs) == [] and docs_module.search("   ", docs) == []
+    # a code span or emphasis that continues on the next line leaves no mark behind
+    assert docs_module.search("needleitem", docs)[0].snippet == (
+        "undo redo <mark>needleItem</mark> bold")
+    assert docs_module.search("italic", docs)[0].snippet == "<mark>italic</mark> and more"
+    # long lines are cut around the word
+    (tmp_path / "long.md").write_text("# Long\n\n" + "word " * 200 + "needle " + "word " * 200,
+                                      encoding="utf-8")
+    long_doc = docs_module.Doc("long.md", "long", "Long", "A")
+    snippet = docs_module.search("needle", [long_doc])[0].snippet
+    assert "<mark>needle</mark>" in snippet and snippet.startswith("… ") and snippet.endswith(" …")
+    assert len(snippet) < docs_module.SNIPPET + 40
+
+
+def test_search_in_the_real_pages(docs_module):
+    docs = docs_module.catalogue()
+    hits = docs_module.search("render_body", docs)
+    assert hits[0].url.startswith("/docs/rendering/#render_body")
+    assert "<mark>render_body</mark>" in hits[0].snippet
+    assert {"docs/tutorial-file-pages.md", "CHANGELOG.md"} <= {hit.doc.path for hit in hits}
+    assert "/docs/settings/#settings-reference" in [
+        hit.url for hit in docs_module.search("typst_font_paths", docs)]
+    assert len(docs_module.search("the", docs)) == docs_module.MAX_HITS
+    assert docs_module.search("no-such-word-anywhere-zzz", docs) == []
+
+
+def test_search_snippets_are_escaped(docs_module):
+    docs = docs_module.catalogue()
+    hits = docs_module.search("<script>", docs)
+    assert hits and all("<script" not in hit.snippet for hit in hits)
+    assert any("<mark>&lt;script&gt;</mark>" in hit.snippet for hit in hits)
+    for query in ('"quoted"', "a&b", "(.*)+", "\\", "<mark>", "&lt;"):
+        for hit in docs_module.search(query, docs):
+            assert not re.search(r"<(?!/?mark>)", hit.snippet), (query, hit.snippet)
+
+
 def _load_docs():
     """Import example/demo/docs.py without installing the demo app."""
     package = type(sys)("demo_docs_pkg")

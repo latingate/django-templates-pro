@@ -16,6 +16,7 @@ Add your own with :func:`register_renderer`::
 from __future__ import annotations
 
 import html as _html
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -50,6 +51,34 @@ class RenderInput:
     base_url: str | None = None
     #: WeasyPrint-compatible url_fetcher (also used by the DOCX renderer for images)
     url_fetcher: Callable | None = None
+
+
+#: CSS generic font families. They name no font, so renderers that need a real font name
+#: (Typst, DOCX) replace or skip them.
+GENERIC_FONT_FAMILIES = frozenset({
+    "serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "ui-serif",
+    "ui-sans-serif", "ui-monospace", "ui-rounded", "math", "emoji", "fangsong",
+    "inherit", "initial", "unset", "revert",
+})  # fmt: skip
+_FONT_NAME = re.compile(r"^[^\W_][\w .\-]{0,63}$")
+
+
+def font_families(css: str | None) -> list[str]:
+    """The family names of a CSS ``font-family`` value, in order and without quotes.
+
+    ``'Arial, "Noto Sans", sans-serif'`` gives ``["Arial", "Noto Sans", "sans-serif"]``.
+    Generic keywords come back lower-cased. A part that is not a plain name (letters,
+    digits, spaces, ``.``, ``-``, ``_``; at most 64 characters) is dropped, and only the
+    first eight names are kept.
+    """
+    names: list[str] = []
+    for part in (css or "").split(","):
+        name = re.sub(r"\s+", " ", part.strip().strip("\"'")).strip()
+        if name.lower() in GENERIC_FONT_FAMILIES:
+            name = name.lower()
+        if _FONT_NAME.match(name) and name not in names:
+            names.append(name)
+    return names[:8]
 
 
 class Renderer:

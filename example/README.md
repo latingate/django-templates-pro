@@ -22,7 +22,7 @@ python manage.py runserver
 | `/editors/` | the widget in all presets and skins, a custom toolbar, and a Hebrew RTL editor with the text direction button, outside the admin |
 | `/my-letter/` | a user-facing page where a user writes and renders their own template |
 | `/pages/edit/`, `/pages/view/?page_slug=…` | pages stored in files: a form with the editor that saves `<slug>.dtp`, with a list to reopen a stored page, and the page that shows it ([tutorial](../docs/tutorial-file-pages.md)) |
-| `/docs/` | the documentation: every Markdown file of the repository, rendered and in reading order |
+| `/docs/` | the documentation: every Markdown file of the repository, rendered and in reading order, with a search box |
 | `/admin/` | templates, blocks (with "used by"), constants, generated documents |
 
 What to open and what to look for in each template is in
@@ -85,6 +85,13 @@ is set by `SECTIONS` in `demo/docs.py`; a file that is not listed there still
 appears, under *More*. Links between the files work inside the viewer. The
 pages are converted by `demo/markdown.py`, a small converter written for
 these files, so the demo needs no extra package.
+
+The search box at the top of the side bar looks in all of these files. Type
+one or more words: a result is a heading of a page with the text under it
+that holds every word, in any letter case, also inside longer words and
+inside code. Matches in a page title or a heading come first, and each result
+links to its heading. The search reads the files on each request
+(`search()` in `demo/docs.py`), so it needs no index.
 
 The demo customers use different locales (en_GB, de_DE, fr_FR, he_IL) and
 currencies. Open their invoices to see the dates, numbers, currency and

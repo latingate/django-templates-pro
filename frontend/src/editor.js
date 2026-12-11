@@ -1,7 +1,7 @@
 import { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import TextAlign from '@tiptap/extension-text-align'
-import { TextStyle, Color, FontSize } from '@tiptap/extension-text-style'
+import { TextStyle, Color, FontFamily, FontSize } from '@tiptap/extension-text-style'
 import Highlight from '@tiptap/extension-highlight'
 import Image from '@tiptap/extension-image'
 import { Table, TableCell, TableHeader } from '@tiptap/extension-table'
@@ -13,10 +13,10 @@ import { icons } from './icons.js'
 
 export const PRESETS = {
   full: [
-    'undo', 'redo', '|', 'blockType', 'fontSize', '|',
+    'undo', 'redo', '|', 'blockType', 'fontFamily', 'fontSize', '|',
     'bold', 'italic', 'underline', 'strike', 'color', 'highlight', 'clear', '|',
     'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'textDirection', '|',
-    'bulletList', 'orderedList', 'blockquote', 'hr', '|', 'link', 'image', 'table', '/',
+    'bulletList', 'orderedList', 'blockquote', 'hr', '/', 'link', 'image', 'table', '|',
     'variable', 'constant', 'dynamic', 'block', 'repeat', 'condition', '>', 'preview', 'fullscreen',
   ],
   simple: [
@@ -114,6 +114,7 @@ export class TemplateEditor {
       }),
       TextStyle,
       Color,
+      FontFamily,
       FontSize,
       Highlight.configure({ multicolor: true }),
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
@@ -487,6 +488,28 @@ export class TemplateEditor {
           for (const l of [1, 2, 3, 4]) if (this.editor.isActive('heading', { level: l })) v = `h${l}`
           if (this.editor.isActive('codeBlock')) v = 'code'
           sel.value = v
+        })
+        return sel
+      },
+      fontFamily: () => {
+        // The list comes from TEMPLATES_PRO["FONTS"]; a value is a CSS font-family list.
+        const fonts = this.config.fonts || []
+        if (!fonts.length) return null
+        // Stored values come back with other quotes or spacing: compare without them.
+        const key = (v) => (v || '').toLowerCase().replace(/["']/g, '').replace(/\s*,\s*/g, ',').trim()
+        const sel = h('select', {
+          class: 'tp-select tp-select--font', title: 'Font',
+          onChange: (e) => {
+            const v = e.target.value
+            const c = this.editor.chain().focus()
+            v ? c.setFontFamily(v).run() : c.unsetFontFamily().run()
+          },
+        }, h('option', { value: '' }, 'Font'),
+        fonts.map((f) => h('option', { value: f.value, style: { fontFamily: f.value } }, f.label)))
+        this.activeChecks.push(() => {
+          const current = key(this.editor.getAttributes('textStyle').fontFamily)
+          const match = current && fonts.find((f) => key(f.value) === current)
+          sel.value = match ? match.value : ''
         })
         return sel
       },

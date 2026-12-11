@@ -158,7 +158,7 @@ from templates_pro.services import get_constants
 from templates_pro.widgets import TemplateEditorWidget
 
 PAGE_TOOLBAR = [
-    "undo", "redo", "|", "blockType", "fontSize", "|",
+    "undo", "redo", "|", "blockType", "fontFamily", "fontSize", "|",
     "bold", "italic", "underline", "strike", "color", "highlight", "clear", "|",
     "alignLeft", "alignCenter", "alignRight", "alignJustify", "textDirection", "|",
     "bulletList", "orderedList", "blockquote", "hr", "|", "link", "image", "table", "|",

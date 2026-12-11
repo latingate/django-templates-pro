@@ -39,6 +39,41 @@ def slugify(text: str) -> str:
     return text.replace(" ", "-")
 
 
+def plain(text: str) -> str:
+    """Inline Markdown as plain text: no code ticks, emphasis marks or link targets."""
+    return html.unescape(re.sub(r"<[^>]+>", "", Markdown().inline(text)))
+
+
+def sections(source: str) -> list[tuple[str, str, list[str]]]:
+    """Split a document at its headings: ``(anchor, title, lines)`` for each part, in order.
+
+    The first part (anchor and title ``""``) holds what comes before the first heading. The
+    anchors are the ones :meth:`Markdown.convert` gives the same headings, so a link to
+    ``page#anchor`` lands on the part. Lines of fenced code stay in their part, unchanged.
+    """
+    parts: list[tuple[str, str, list[str]]] = [("", "", [])]
+    seen: dict[str, int] = {}
+    fence = None
+    for line in source.replace("\r\n", "\n").replace("\r", "\n").expandtabs(4).split("\n"):
+        stripped = line.strip()
+        if fence:
+            if stripped.startswith(fence) and not stripped.strip(fence[0]):
+                fence = None
+        elif _FENCE.match(line):
+            fence = _FENCE.match(line).group(2)
+        else:
+            heading = _HEADING.match(line)
+            if heading:
+                base = slugify(heading.group(2)) or "section"
+                count = seen.get(base, 0)
+                seen[base] = count + 1
+                anchor = base if not count else f"{base}-{count}"
+                parts.append((anchor, plain(heading.group(2)), []))
+                continue
+        parts[-1][2].append(line)
+    return parts
+
+
 class Markdown:
     def __init__(self, resolve_link: LinkResolver | None = None):
         self.resolve_link = resolve_link

@@ -21,7 +21,7 @@ for (const k of ['window', 'document', 'navigator', 'Node', 'HTMLElement', 'DOMP
 const { Editor } = await import('@tiptap/core')
 const StarterKit = (await import('@tiptap/starter-kit')).default
 const TextAlign = (await import('@tiptap/extension-text-align')).default
-const { TextStyle, Color, FontSize } = await import('@tiptap/extension-text-style')
+const { TextStyle, Color, FontFamily, FontSize } = await import('@tiptap/extension-text-style')
 const Highlight = (await import('@tiptap/extension-highlight')).default
 const Image = (await import('@tiptap/extension-image')).default
 const { Table, TableCell, TableHeader } = await import('@tiptap/extension-table')
@@ -34,7 +34,7 @@ mkdirSync(out, { recursive: true })
 
 const extensions = [
   StarterKit.configure({ heading: { levels: [1, 2, 3, 4] }, link: { openOnClick: false } }),
-  TextStyle, Color, FontSize, Highlight.configure({ multicolor: true }),
+  TextStyle, Color, FontFamily, FontSize, Highlight.configure({ multicolor: true }),
   TextAlign.configure({ types: ['heading', 'paragraph'] }), Image.configure({ allowBase64: true }),
   Table.configure({ resizable: false }), ext.TpTableRow, TableHeader, TableCell,
   ext.TpVariable, ext.TpConstant, ext.TpDynamic, ext.TpBlock, ext.TpRepeat, ext.TpIf, ext.TpTextDirection,

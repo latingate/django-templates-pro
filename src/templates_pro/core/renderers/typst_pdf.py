@@ -24,7 +24,14 @@ import re
 import tempfile
 from pathlib import Path
 
-from . import PageSettings, Renderer, RendererUnavailable, RenderInput
+from . import (
+    GENERIC_FONT_FAMILIES,
+    PageSettings,
+    Renderer,
+    RendererUnavailable,
+    RenderInput,
+    font_families,
+)
 from .docx import El, parse_html
 
 FONTS_DIR = Path(__file__).resolve().parent.parent.parent / "fonts"
@@ -35,6 +42,10 @@ FONTS_DIR = Path(__file__).resolve().parent.parent.parent / "fonts"
 
 SANS = '("Noto Sans", "Noto Sans Hebrew", "DejaVu Sans")'
 SERIF = '("Libertinus Serif", "Noto Sans Hebrew")'
+#: A CSS generic family in a ``font-family`` value becomes a font every PDF can use: bundled
+#: with this package (Noto Sans) or with the Typst compiler (the other two).
+GENERIC_FONTS = {"serif": "Libertinus Serif", "sans-serif": "Noto Sans",
+                 "monospace": "DejaVu Sans Mono"}
 
 BASE_THEME: dict[str, str] = {
     "font": SANS,
@@ -133,6 +144,10 @@ PREAMBLE = r"""
   ..cells)
 #let tp-th(body) = text(fill: tp.th-fg, weight: "bold", body)
 #let tp-hr() = line(length: 100%, stroke: 0.6pt + tp.rule)
+// A font chosen for a piece of text: its names first, then the theme's fonts for the
+// glyphs they lack (Hebrew in a Latin-only font, or a font this machine does not have).
+#let tp-base-fonts = if type(tp.font) == array { tp.font } else { (tp.font,) }
+#let tp-fonts(..names) = names.pos() + tp-base-fonts
 """
 
 # ---------------------------------------------------------------------------
@@ -180,6 +195,21 @@ def tlength(css: str | None, *, default_unit: str = "px") -> str | None:
     if unit == "rem":
         unit = "em"
     return f"{n:g}{unit}"
+
+
+def tfont(css: str | None) -> str | None:
+    """Typst font list for a CSS ``font-family`` value, or None when no usable name is left.
+
+    Every name is a string literal. A generic family becomes its ``GENERIC_FONTS`` entry or
+    is skipped. ``tp-fonts`` (preamble) appends the theme's fonts as fallbacks.
+    """
+    names: list[str] = []
+    for name in font_families(css):
+        if name in GENERIC_FONT_FAMILIES:
+            name = GENERIC_FONTS.get(name, "")
+        if name and name not in names:
+            names.append(name)
+    return "tp-fonts(" + ", ".join(tstr(n) for n in names) + ")" if names else None
 
 
 def margins(page: PageSettings) -> str:
@@ -297,6 +327,9 @@ class TypstWriter:
         size = tlength(st.get("font-size"))
         if size:
             args.append(f"size: {size}")
+        font = tfont(st.get("font-family"))
+        if font:
+            args.append(f"font: {font}")
         if st.get("font-weight") in ("bold", "600", "700", "800", "900"):
             args.append('weight: "bold"')
         if st.get("font-style") == "italic":

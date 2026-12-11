@@ -33,6 +33,10 @@ Rules:
   values are dropped). It overrides the first-letter rule for the element and
   everything inside it, in HTML, PDF and DOCX. The editor only writes `ltr`
   and `rtl`, and only when the user sets a direction.
+- A font is `<span style="font-family: Arial, &quot;Noto Sans&quot;, sans-serif">…</span>`:
+  the value of the entry chosen in the editor's font list, kept as written
+  ([editor.md](editor.md#fonts)). A span may carry `color` and `font-size` in
+  the same `style`.
 - Anything else is ordinary rich text filtered by the allowlist (see
   [security.md](security.md#4-html-sanitising)).
 

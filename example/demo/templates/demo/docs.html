@@ -5,6 +5,10 @@
   main { max-width: 1240px; }
   .docs { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 32px; align-items: start; }
   .docs nav { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; font-size: 14px; }
+  .docs nav .search { margin: 2px 2px 16px; }
+  .docs nav .search input { width: 100%; box-sizing: border-box; font: inherit; padding: 7px 10px;
+                            border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
+  .docs nav .search input:focus { outline: 2px solid #0f766e; outline-offset: 0; border-color: #0f766e; }
   .docs nav h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #64748b; margin: 18px 0 6px; }
   .docs nav h2:first-child { margin-top: 0; }
   .docs nav a { display: block; padding: 4px 10px; border-radius: 6px; color: #1f2937; text-decoration: none; }
@@ -37,12 +41,22 @@
   .index-list { list-style: none; padding: 0; margin: 0 0 8px; }
   .index-list li { padding: 5px 0; border-bottom: 1px solid #f1f5f9; }
   .index-list code { float: right; color: #64748b; background: none; }
+  .results { list-style: none; padding: 0; margin: 0; }
+  .results li { padding: 12px 0; border-bottom: 1px solid #f1f5f9; }
+  .results a { font-weight: 600; }
+  .results code { float: right; color: #64748b; background: none; font-size: 12px; }
+  .results p { margin: 4px 0 0; color: #475569; font-size: 14px; overflow-wrap: anywhere; }
+  .doc mark { background: #fef08a; color: inherit; padding: 0 1px; border-radius: 2px; }
   @media (max-width: 860px) { .docs { grid-template-columns: 1fr; } .docs nav { position: static; max-height: none; } }
 </style>
 {% endblock %}
 {% block content %}
 <div class="docs">
   <nav>
+    <form class="search" method="get" action="{% url 'docs_index' %}" role="search">
+      <input type="search" name="q" value="{{ query }}" placeholder="Search the docs"
+             aria-label="Search the documentation">
+    </form>
     {% for section, items in sections %}
       <h2>{{ section }}</h2>
       {% for item in items %}
@@ -61,6 +75,25 @@
         <span>{% if previous %}← <a href="{{ previous.url }}">{{ previous.title }}</a>{% endif %}</span>
         <span>{% if next %}<a href="{{ next.url }}">{{ next.title }}</a> →{% endif %}</span>
       </div>
+    {% elif query %}
+      <p class="path"><a href="{% url 'docs_index' %}">Documentation</a> › Search</p>
+      <h1>Search results</h1>
+      {% if results %}
+        <p>{{ results|length }} place{{ results|length|pluralize }} with <strong>{{ query }}</strong>,
+        the best matches first. Each result is a heading of a page and the text under it.</p>
+        <ol class="results">
+          {% for hit in results %}
+          <li>
+            <code>{{ hit.doc.path }}</code>
+            <a href="{{ hit.url }}">{{ hit.doc.title }}{% if hit.heading and hit.heading != hit.doc.title %} › {{ hit.heading }}{% endif %}</a>
+            {% if hit.snippet %}<p>{{ hit.snippet }}</p>{% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p>Nothing found for <strong>{{ query }}</strong>. The search looks for every word you
+        type, in the text and the code of all pages. Try fewer or shorter words.</p>
+      {% endif %}
     {% else %}
       <h1>Documentation</h1>
       <p>Every Markdown file of this repository, in reading order. The pages are read from disk on

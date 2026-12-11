@@ -82,6 +82,8 @@ python manage.py templates_pro_validate   # templates and blocks that no longer 
 | DOCX ignores the theme | theme styling is not applied to DOCX | start from your own `.docx` ([rendering.md](rendering.md#styling-docx-output)) |
 | Page numbers are empty | HTML and TXT have no pages | page numbers appear in PDF and DOCX only |
 | A font is not used in PDF | Typst cannot find it | add its folder to `TYPST_FONT_PATHS` and name it in the theme's `font` |
+| A font chosen in the editor looks different in the PDF | the server does not have that font, so Typst used the next one of the entry | put the font files in a folder of `TYPST_FONT_PATHS`, or choose a font Typst always has ([editor.md](editor.md#fonts)) |
+| `templates_pro.E005` | an entry of `FONTS` has a character that is not allowed in a font name, or more than eight names | write it as plain names, e.g. `'Inter, "Noto Sans", sans-serif'` |
 
 ## Right-to-left
 

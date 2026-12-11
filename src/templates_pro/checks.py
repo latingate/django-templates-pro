@@ -10,6 +10,7 @@ def check_templates_pro(app_configs=None, **kwargs):
     from .core.renderers import all_renderers
     from .registry import all_types
     from .themes import all_themes, theme_exists
+    from .widgets import parse_fonts
 
     messages = []
     renderers = all_renderers()
@@ -41,6 +42,12 @@ def check_templates_pro(app_configs=None, **kwargs):
     if tp_settings.DEFAULT_THEME not in all_themes():
         messages.append(Error(f"DEFAULT_THEME {tp_settings.DEFAULT_THEME!r} is not a known theme.",
                               id="templates_pro.E004"))
+    for problem in parse_fonts(tp_settings.FONTS)[1]:
+        messages.append(Error(
+            f"TEMPLATES_PRO['FONTS']: {problem}.",
+            hint=("Use a CSS font-family value of plain font names, for example "
+                  "'Arial, \"Noto Sans\", sans-serif', or {'label': ..., 'family': ...}."),
+            id="templates_pro.E005"))
     if not all_types():
         messages.append(Warning(
             "No document template types are registered.",

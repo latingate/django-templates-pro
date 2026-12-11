@@ -14,3 +14,6 @@ npm run contract   # round-trip demo samples through the editor schema → tests
 - `src/editor.js`: toolbar, picker, popovers, dialogs, preview.
 - `src/editor.css`: skins (`default`, `dark`, `paper`, `compact`) via CSS custom properties.
 - `src/index.js`: auto-initialisation and the public JS API.
+
+[docs/editor-extensions.md](../docs/editor-extensions.md) lists the TipTap extensions in the
+bundle and the steps to add one.

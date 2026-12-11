@@ -122,9 +122,18 @@ def user_letter(request):
 
 
 def docs_index(request):
-    """Every Markdown file of the repository, grouped and in reading order."""
+    """Every Markdown file of the repository, grouped and in reading order.
+
+    With ``?q=words`` (the search box of the side bar) it lists the parts of the pages
+    that hold every word instead.
+    """
     docs = docs_browser.catalogue()
-    return render(request, "demo/docs.html", {"sections": docs_browser.sections(docs)})
+    query = " ".join(request.GET.get("q", "").split())[:docs_browser.MAX_QUERY]
+    return render(request, "demo/docs.html", {
+        "sections": docs_browser.sections(docs),
+        "query": query,
+        "results": docs_browser.search(query, docs) if query else None,
+    })
 
 
 def docs_page(request, slug):

@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+- **Fonts in the editor.** A new toolbar item, `fontFamily`, is a list of fonts for the
+  selected text. It is in the `full` preset. The list comes from the new
+  setting `TEMPLATES_PRO["FONTS"]`: CSS `font-family` values, or
+  `{"label": ..., "family": ...}`; `[]` hides the list. The stored markup is
+  `<span style="font-family: …">`, which the sanitiser already allowed.
+- PDF (Typst) and DOCX now follow `font-family`. Typst uses the first font of the value that
+  it has, then the fonts of the theme; `serif`, `sans-serif` and `monospace` become
+  Libertinus Serif, Noto Sans and DejaVu Sans Mono. DOCX stores the first font name. Before,
+  both ignored the style. Font names are checked and reach Typst only as string literals.
+- The `full` toolbar keeps its two rows: Link, Image and Table moved to the start of the
+  second row, before Field, to make room for the font list in the first.
+- New system check `templates_pro.E005`: an entry of `FONTS` that is not a usable
+  `font-family` value.
+- Docs: a new page, `docs/editor-extensions.md`, lists the TipTap extensions in the editor
+  bundle, the package's own extensions, the other extensions TipTap offers and how far each
+  would fit, and the steps to add one.
+- Demo: `/docs/` has a search box in the side bar. It looks for the words in every
+  Markdown file and lists the matching headings, with the words highlighted.
+- Demo: the editor of `/pages/edit/` has the font list (the tutorial's `PAGE_TOOLBAR`).
+
 ## 0.6.0 — 2026-12-11
 
 - **`services.render_body` is public API.** It renders compiled template source with a context

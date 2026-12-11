@@ -37,6 +37,19 @@ DEFAULTS: dict[str, Any] = {
     "PREVIEW_PERMISSION": "templates_pro.change_documenttemplate",
     # Editor defaults (overridable per widget)
     "EDITOR": {"preset": "full", "skin": "default", "height": 460},
+    # The editor's font list. An entry is a CSS font-family value (the first name is the
+    # label) or {"label": ..., "family": ...}. PDF and DOCX use the first font they have;
+    # the fonts after it are the fallbacks. [] hides the font list.
+    "FONTS": [
+        'Arial, "Noto Sans", "Noto Sans Hebrew", sans-serif',
+        '"Times New Roman", "Libertinus Serif", serif',
+        'Georgia, "Libertinus Serif", serif',
+        'Verdana, "Noto Sans", "Noto Sans Hebrew", sans-serif',
+        'Tahoma, "Noto Sans", "Noto Sans Hebrew", sans-serif',
+        '"Courier New", "DejaVu Sans Mono", monospace',
+        '"Noto Sans", "Noto Sans Hebrew", Arial, sans-serif',  # bundled: the same in every PDF
+        '"Libertinus Serif", Georgia, serif',  # ships with Typst: the same in every PDF
+    ],
     # Storage of GeneratedDocument files
     "STORAGE": None,  # alias in settings.STORAGES; None -> default storage
     "UPLOAD_TO": "templates_pro/generated/%Y/%m/",

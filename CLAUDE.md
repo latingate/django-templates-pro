@@ -61,7 +61,7 @@ Support matrix: **Python 3.10+, Django 4.2+**. Don't use 3.11+ syntax/stdlib
    bridges the classic dict-returning function API. Keep both working.
 5b. **Typst source:** `TypstWriter` emits document text ONLY via `tstr()` string literals
    (`#"..."`). Anything emitted as code (colours, lengths, spans, widths) goes through the
-   validators (`tcolor`, `tlength`, `_span`…). Compiles run in a temp root with only the
+   validators (`tcolor`, `tlength`, `_span`, `tfont`…). Compiles run in a temp root with only the
    generated file + images. Theme values are developer-provided Typst expressions.
 5c. **Direction:** templates resolve "auto" with `formatting.direction_for(locale, direction)`;
    renderers get `RenderInput.direction` = "ltr"/"rtl". Each paragraph follows its first strong
@@ -81,7 +81,7 @@ Support matrix: **Python 3.10+, Django 4.2+**. Don't use 3.11+ syntax/stdlib
 
 ```bash
 pip install -e ".[dev]"            # or -r requirements-dev.txt (no system libraries needed)
-pytest                             # whole suite (~140 tests), <10s
+pytest                             # whole suite (~200 tests), ~10s
 pytest tests/test_compiler.py -q   # compiler/sanitiser
 nox                                # py3.10–3.14 × Django 4.2/5.1/5.2/6.0/6.1
 ruff check .
@@ -109,6 +109,8 @@ DJANGO_SETTINGS_MODULE=tests.settings python -c "import sys;sys.path[:0]=['.','s
 - Docs live in `docs/*.md`; update the relevant page in the same change. `docs/index.md` lists
   them in reading order; the demo serves them at `/docs/` (`example/demo/docs.py` holds the same
   order in `SECTIONS`, and `example/demo/markdown.py` is the converter). Add a new page to both.
+  The search box of `/docs/` is `search()` in `example/demo/docs.py`; its result links use the
+  anchors of `markdown.sections()`, which must equal the ones `Markdown.convert()` gives.
 - Line length 100, ruff rules in `pyproject.toml`.
 
 ## Editor notes (frontend/src)
@@ -120,6 +122,12 @@ DJANGO_SETTINGS_MODULE=tests.settings python -c "import sys;sys.path[:0]=['.','s
   Popovers are appended to `<body>` and wrapped in a `<div>`. Don't put popover classes on a `<form>`:
   inputs named `style` shadow `form.style` (DOM clobbering).
 - Config comes from `widgets.editor_config()` via `json_script`; keep keys in sync.
+- Fonts: toolbar item `fontFamily` (TipTap FontFamily) lists `config.fonts`, built by
+  `widgets.parse_fonts()` from `TEMPLATES_PRO["FONTS"]` (bad entries: check E005). The stored
+  value is a CSS font-family list; `core.renderers.font_families()` splits and validates it for
+  Typst (`tfont`, falls back to the theme fonts through `tp-fonts`) and DOCX (`_font_name`).
+- `docs/editor-extensions.md` lists the TipTap extensions in the bundle: update it when one is
+  added or removed.
 
 ## Roadmap / ideas (not done yet)
 

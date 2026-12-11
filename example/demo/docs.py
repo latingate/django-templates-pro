@@ -1,17 +1,22 @@
 """The demo's documentation browser: every Markdown file of the repository, in reading order.
 
 ``SECTIONS`` fixes the order. A ``.md`` file that is not listed there still
-appears, under "More", so new files never need registering.
+appears, under "More", so new files never need registering. ``search`` looks
+for words in all of them.
 """
 
 from __future__ import annotations
 
 import posixpath
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from django.urls import reverse
+from django.utils.html import escape
+from django.utils.safestring import SafeString, mark_safe
 
+from . import markdown
 from .markdown import Markdown
 
 # A demo copied by `python -m templates_pro.demo` keeps the Markdown files in its _docs/ folder.
@@ -60,6 +65,7 @@ SECTIONS: list[tuple[str, list[str]]] = [
         "docs/development.md",
         "docs/releasing.md",
         "frontend/README.md",
+        "docs/editor-extensions.md",
         "CHANGELOG.md",
         "CLAUDE.md",
         "docs/index.md",
@@ -138,3 +144,86 @@ def render(doc: Doc, docs: list[Doc]) -> tuple[str, list[tuple[int, str, str]]]:
     md = Markdown(resolve_link=resolve)
     body = md.convert((REPO / doc.path).read_text(encoding="utf-8"))
     return body, md.toc
+
+
+# -- search ------------------------------------------------------------------
+
+#: Longest query and most words looked at, most results shown, and the length of a snippet.
+MAX_QUERY, MAX_WORDS, MAX_HITS, SNIPPET = 100, 8, 40, 220
+
+
+@dataclass
+class Hit:
+    doc: Doc
+    heading: str  # title of the matching part of the page ("" above the first heading)
+    url: str  # the page, at that heading
+    snippet: SafeString  # a line of the part, with the words in <mark>
+    score: int
+
+
+def search(query: str, docs: list[Doc]) -> list[Hit]:
+    """Find the parts of the pages (a heading and the text under it) that hold every word.
+
+    Words match anywhere, in any letter case, also inside longer words and inside code.
+    Matches in a page title or a heading count more than matches in the text, and so does
+    a line that holds all the words.
+    """
+    words = list(dict.fromkeys(query[:MAX_QUERY].lower().split()))[:MAX_WORDS]
+    if not words:
+        return []
+    hits: list[Hit] = []
+    for doc in docs:
+        try:
+            source = (REPO / doc.path).read_text(encoding="utf-8")
+        except OSError:
+            continue
+        doc_title = doc.title.lower()
+        for anchor, heading, lines in markdown.sections(source):
+            title, text = heading.lower(), "\n".join(lines).lower()
+            if not all(word in title or word in text for word in words):
+                continue
+            score = sum(10 * (word in doc_title) + 5 * title.count(word) + min(text.count(word), 5)
+                        for word in words)
+            best = _best_line(lines, words)
+            if len(words) > 1 and all(word in best.lower() for word in words):
+                score += 8
+            url = doc.url + (f"#{anchor}" if anchor else "")
+            hits.append(Hit(doc, heading, url, _snippet(best or _first_line(lines), words), score))
+    hits.sort(key=lambda hit: -hit.score)  # stable: equal scores stay in reading order
+    return hits[:MAX_HITS]
+
+
+def _best_line(lines: list[str], words: list[str]) -> str:
+    """The line that holds the most of the words (the first such line), or ``""``."""
+    best, most = "", 0
+    for line in lines:
+        low = line.lower()
+        found = sum(word in low for word in words)
+        if found > most:
+            best, most = line, found
+    return best
+
+
+def _first_line(lines: list[str]) -> str:
+    """How a part starts, for a match that is in its heading only."""
+    return next((ln for ln in lines if ln.strip() and not ln.lstrip().startswith(("```", "~~~"))),
+                "")
+
+
+def _snippet(line: str, words: list[str]) -> SafeString:
+    """A line as text, cut around the first of the words, with the words in ``<mark>``."""
+    text = re.sub(r"^\s*(?:[-*+>]|\d+[.)]|#{1,6})\s+", "", line)  # list, quote, heading marks
+    text = markdown.plain(text.replace("|", " "))
+    text = " ".join(text.replace("`", "").replace("**", "").split())  # marks left half open
+    low = text.lower()
+    first = min((low.find(word) for word in words if word in low), default=0)
+    start = max(0, first - SNIPPET // 3)
+    if start:
+        start = text.rfind(" ", 0, start) + 1
+    cut = text[start:start + SNIPPET]
+    if start + SNIPPET < len(text):
+        cut = cut.rsplit(" ", 1)[0] + " …"
+    if start:
+        cut = "… " + cut
+    pattern = "|".join(re.escape(escape(word)) for word in sorted(words, key=len, reverse=True))
+    return mark_safe(re.sub(f"({pattern})", r"<mark>\1</mark>", escape(cut), flags=re.I))

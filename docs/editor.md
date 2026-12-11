@@ -60,7 +60,7 @@ Project-wide defaults go in `TEMPLATES_PRO["EDITOR"]`, e.g.
 
 ### Toolbar items
 
-`undo redo blockType fontSize bold italic underline strike color highlight
+`undo redo blockType fontFamily fontSize bold italic underline strike color highlight
 clear alignLeft alignCenter alignRight alignJustify textDirection bulletList orderedList
 blockquote hr link image table variable constant dynamic block repeat
 condition insert preview fullscreen`
@@ -71,6 +71,9 @@ right-aligns the rest.
 ```python
 TemplateEditorWidget(toolbar=["bold", "italic", "|", "variable", "dynamic", ">", "preview"])
 ```
+
+The items are TipTap extensions. [editor-extensions.md](editor-extensions.md)
+lists the ones in the editor and the other extensions TipTap offers.
 
 ## Using it (end users)
 
@@ -88,6 +91,59 @@ TemplateEditorWidget(toolbar=["bold", "italic", "|", "variable", "dynamic", ">",
 - **Preview** renders the unsaved content with sample data as HTML, PDF or TXT.
 - Problems such as unknown fields or missing blocks are shown in red, and the
   status bar counts them.
+
+## Fonts
+
+The **Font** list (`fontFamily`, in the `full` preset) sets the font of the
+selected text. For another preset or your own toolbar, name the item in
+`toolbar`. Its first entry, *Font*, removes the choice, and
+the text goes back to the font of the theme.
+
+The list comes from `TEMPLATES_PRO["FONTS"]`. An entry is a CSS `font-family`
+value, and its first name is the label in the list. Use a dict to give the
+label yourself:
+
+```python
+TEMPLATES_PRO = {
+    "FONTS": [
+        'Inter, "Noto Sans", sans-serif',
+        '"Times New Roman", "Libertinus Serif", serif',
+        {"label": "Brand headings", "family": '"Source Serif 4", Georgia, serif'},
+    ],
+}
+```
+
+The default list has Arial, Times New Roman, Georgia, Verdana, Tahoma,
+Courier New, Noto Sans and Libertinus Serif. `"FONTS": []` hides the list.
+
+A font name may hold letters, digits, spaces, `.`, `-` and `_`, and an entry
+may hold up to eight names. `manage.py check` reports an entry that breaks
+these rules (`templates_pro.E005`), and the editor leaves it out.
+
+The names after the first are the fallbacks, and they matter, because each
+output looks for the fonts in a different place:
+
+| Output | Which font is used |
+|---|---|
+| The editor, HTML output | the first font of the entry that the reader's browser has |
+| PDF (Typst) | the first font of the entry that Typst has, then the fonts of the theme |
+| PDF (WeasyPrint) | the first font of the entry that is installed on the server |
+| DOCX | the first font of the entry is written to the file; Word replaces it on a computer that does not have it |
+
+Typst always has Noto Sans, Noto Sans Hebrew, Libertinus Serif and DejaVu
+Sans Mono. It also has the fonts installed on the server (unless
+`TYPST_IGNORE_SYSTEM_FONTS` is on) and the fonts in `TYPST_FONT_PATHS`. So
+"Arial" gives Arial in a PDF made on Windows, and the next font of the entry
+on a Linux server without Arial. For the same PDF on every machine, choose
+Noto Sans or Libertinus Serif, or put the font files in a folder named in
+`TYPST_FONT_PATHS`.
+
+The generic names become real fonts where the output needs one: `serif`,
+`sans-serif` and `monospace` are Libertinus Serif, Noto Sans and DejaVu Sans
+Mono in a Typst PDF, and Times New Roman, Arial and Courier New in DOCX.
+
+A letter that the chosen font does not have is taken from the next font, so
+Hebrew text set in a Latin-only font is still readable in a PDF.
 
 ## Right-to-left (Hebrew, Arabic…)
 
