@@ -72,7 +72,7 @@ body, _header, _footer = render_body(page, {}, locale="en_GB")
 ```
 
 Put `body` inside an element with `class="tp-document"`; the full example is
-in [recipe-file-pages.md](recipe-file-pages.md).
+in [tutorial-file-pages.md](tutorial-file-pages.md).
 
 ### Examples
 

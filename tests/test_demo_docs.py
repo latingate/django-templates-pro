@@ -113,6 +113,20 @@ def test_every_doc_is_listed_and_its_links_resolve():
             assert not anchor or anchor in anchors[full], f"{doc.path}: no heading for {target}"
 
 
+def test_links_to_the_demo_follow_its_address(monkeypatch):
+    """A link to http://127.0.0.1:8000/... becomes site-relative, so any port works."""
+    pytest.importorskip("django")
+    docs_module = _load_docs()
+    monkeypatch.setattr(docs_module, "reverse", lambda name, args: f"/docs/{args[0]}/")
+    docs = docs_module.catalogue()
+    tutorial = next(d for d in docs if d.path == "docs/tutorial-file-pages.md")
+    body, _toc = docs_module.render(tutorial, docs)
+    assert '<a href="/pages/edit/">/pages/edit/</a>' in body
+    assert '<a href="/pages/view/?page_slug=about">/pages/view/?page_slug=about</a>' in body
+    assert 'href="http://127.0.0.1:8000' not in body
+    assert '<a href="/docs/rendering/#the-services-api">rendering.md</a>' in body
+
+
 def _load_docs():
     """Import example/demo/docs.py without installing the demo app."""
     package = type(sys)("demo_docs_pkg")

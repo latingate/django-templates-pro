@@ -26,7 +26,7 @@ is running, the same pages are browsable at `/docs/`.
 13. [Settings](settings.md): the `TEMPLATES_PRO` reference and system checks
 14. [Security](security.md): the sandbox, sanitising, URL fetching, permissions
 15. [HTML contract](html-contract.md): the markup the editor stores
-16. [Recipe: pages stored in files](recipe-file-pages.md): a form with the editor that saves `<slug>.pag` files, and a page that shows them
+16. [Tutorial: pages stored in files](tutorial-file-pages.md): a form with the editor that saves `<slug>.dtp` files, a list to reopen them, and a page that shows them
 
 ## Running it
 

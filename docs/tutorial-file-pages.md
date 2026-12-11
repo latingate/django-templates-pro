@@ -1,11 +1,12 @@
-# Recipe: pages stored in files
+# Tutorial: pages stored in files
 
-This recipe builds a small "pages" feature in your own Django project, with
+This tutorial builds a small "pages" feature in your own Django project, with
 the package's editor and no database table of its own:
 
 - **`/pages/edit/`**: a form with a `page_slug` input and the WYSIWYG editor.
-  Submitting it saves the editor's content to a file named `<page_slug>.pag`.
-- **`/pages/view/?page_slug=about`**: reads `about.pag` and shows it as a web page.
+  Submitting it saves the editor's content to a file named `<page_slug>.dtp`.
+  A list of the stored pages opens one of them for editing.
+- **`/pages/view/?page_slug=about`**: reads `about.dtp` and shows it as a web page.
 
 Both pages are complete HTML documents; their full source is in
 [step 5](#step-5-page-1-the-form) and [step 6](#step-6-page-2-the-display-page).
@@ -22,12 +23,12 @@ open `/pages/edit/` there to try it first.
 The two pages are **Django templates**, not plain `.html` files in a static
 folder. A plain file cannot work here: the form needs a CSRF token, the
 editor needs its configuration from the server, and something on the server
-has to write the `.pag` file. Each template is still a whole HTML document,
+has to write the `.dtp` file. Each template is still a whole HTML document,
 from `<!DOCTYPE html>` to `</html>`, with no base template.
 
 ## Files you will create
 
-The recipe uses an app named `pages`. Create it with
+The tutorial uses an app named `pages`. Create it with
 `python manage.py startapp pages`, add `"pages"` to `INSTALLED_APPS`, and add
 these files:
 
@@ -66,7 +67,7 @@ class PageType(TemplateType):
 The type also appears in the admin's *Template type* list. That is harmless;
 templates of this type simply have no fields.
 
-## Step 2: reading and writing the `.pag` files
+## Step 2: reading and writing the `.dtp` files
 
 `pages/storage.py`:
 
@@ -74,9 +75,10 @@ templates of this type simply have no fields.
 from pathlib import Path
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import validate_slug
 
-EXTENSION = ".pag"
+EXTENSION = ".dtp"
 
 
 def pages_dir() -> Path:
@@ -84,18 +86,38 @@ def pages_dir() -> Path:
     return Path(folder) if folder else Path(settings.BASE_DIR) / "pages_data"
 
 
+def is_slug(text: str) -> bool:
+    """True for letters, digits, "-" and "_" only: no dots, slashes or drive letters."""
+    try:
+        validate_slug(text)
+    except ValidationError:
+        return False
+    return True
+
+
 def page_path(slug: str) -> Path:
-    """Path of the file for ``slug``. Raises ValidationError for anything but a slug."""
-    validate_slug(slug)  # letters, digits, "-" and "_" only: no dots, slashes or drive letters
+    """Path of the file for ``slug``. Raises ValueError for anything but a slug."""
+    if not is_slug(slug):
+        raise ValueError(f"not a page slug: {slug!r}")
     return pages_dir() / f"{slug}{EXTENSION}"
 
 
+def list_pages() -> list[str]:
+    """The slugs of the stored pages, in alphabetical order."""
+    files = pages_dir().glob(f"*{EXTENSION}")
+    return sorted((f.stem for f in files if is_slug(f.stem)), key=str.lower)
+
+
 def load_page(slug: str) -> str | None:
+    """The stored HTML of a page, or None when there is no such page."""
+    if not is_slug(slug):
+        return None
     path = page_path(slug)
     return path.read_text(encoding="utf-8") if path.is_file() else None
 
 
 def save_page(slug: str, html: str) -> Path:
+    """Write the page: over the existing file for a known slug, as a new file otherwise."""
     path = page_path(slug)
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(path.name + ".tmp")
@@ -114,9 +136,12 @@ PAGES_DIR = BASE_DIR / "pages_data"
 Keep the folder outside `STATIC_ROOT` and `MEDIA_ROOT`, so the raw files are
 only reachable through the display view.
 
-`validate_slug` is what makes the file name safe. A slug holds only letters,
+`is_slug` is what makes the file name safe. A slug holds only letters,
 digits, `-` and `_`, so `../settings` or `a.b` is refused before a path is
-built.
+built: `load_page` answers `None` for it and `page_path` raises.
+
+`list_pages` reads the folder on every call, so the list on the form always
+shows the files that exist now, including ones copied in by hand.
 
 ## Step 3: the form
 
@@ -175,7 +200,7 @@ class PageForm(forms.Form):
 ```python
 from types import SimpleNamespace
 
-from django.core.exceptions import ValidationError
+from django.conf import settings
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -189,11 +214,20 @@ from templates_pro.services import render_body
 from templates_pro.themes import theme_css
 
 from .forms import PageForm
-from .storage import load_page, save_page
+from .storage import is_slug, list_pages, load_page, save_page
+
+
+def tutorial_url() -> str:
+    """Target of the optional "Tutorial" link on both pages (the demo project sets it)."""
+    return str(getattr(settings, "PAGES_TUTORIAL_URL", ""))
 
 
 def page_edit(request):
-    """The form: page_slug + editor. Saving writes <PAGES_DIR>/<page_slug>.pag."""
+    """The form: the list of stored pages, page_slug and the editor.
+
+    Saving writes <PAGES_DIR>/<page_slug>.dtp. With the slug of the page that was opened
+    it replaces that file; with a new slug it creates a new file.
+    """
     if request.method == "POST":
         form = PageForm(request.POST)
         if form.is_valid():
@@ -201,23 +235,22 @@ def page_edit(request):
             save_page(slug, form.cleaned_data["body"])
             return redirect(f"{reverse('page_view')}?page_slug={slug}")
     else:
-        # /pages/edit/?page_slug=about opens an existing page for editing.
+        # /pages/edit/?page_slug=about opens about.dtp. The list of pages sends this.
         slug = request.GET.get("page_slug", "")
-        try:
-            body = load_page(slug) if slug else None
-        except ValidationError:
-            slug, body = "", None
-        form = PageForm(initial={"page_slug": slug, "body": body or ""})
-    return render(request, "pages/page_edit.html", {"form": form})
+        form = PageForm(initial={"page_slug": slug if is_slug(slug) else "",
+                                 "body": load_page(slug) or ""})
+    return render(request, "pages/page_edit.html", {
+        "form": form,
+        "pages": list_pages(),
+        "current": form["page_slug"].value() or "",
+        "tutorial_url": tutorial_url(),
+    })
 
 
 def page_view(request):
-    """/pages/view/?page_slug=about shows the page stored in about.pag."""
+    """/pages/view/?page_slug=about shows the page stored in about.dtp."""
     slug = request.GET.get("page_slug", "")
-    try:
-        body = load_page(slug)
-    except ValidationError:
-        body = None
+    body = load_page(slug)
     if body is None:
         raise Http404("No such page")
     # The file is compiled again on every view, so a hand-edited file is cleaned too.
@@ -236,6 +269,7 @@ def page_view(request):
         "css": BASE_CSS + theme_css(tp_settings.DEFAULT_THEME),
         "lang": locale.split("_")[0].lower(),
         "direction": direction_for(locale),
+        "tutorial_url": tutorial_url(),
     })
 ```
 
@@ -261,12 +295,21 @@ urlpatterns = [
 ]
 ```
 
+How the edit view works:
+
+- A GET with `?page_slug=about` loads `about.dtp` into the form. Without the
+  parameter, or with a slug that has no file yet, the editor starts empty.
+- A POST saves the file named by the `page_slug` field. The slug of the page
+  that was opened replaces that file; any other slug creates a new file, and
+  the opened page stays as it was.
+- `pages` and `current` feed the list of stored pages on the form.
+
 How the display view works:
 
 1. It reads the file. A missing page or a `page_slug` that is not a slug
    gives a 404.
 2. `compile_html` turns the stored HTML into a template. This runs on every
-   request, so a `.pag` file that someone edited by hand goes through the
+   request, so a `.dtp` file that someone edited by hand goes through the
    sanitiser too. `schema={}` means "no variables allowed".
 3. `render_body` fills in the chips: a *Today* chip becomes the date, a
    constant becomes its value, a block becomes the block's content. It
@@ -277,6 +320,10 @@ How the display view works:
 `render_body` takes a template object and reads three attributes from it:
 `compiled`, `header_block` and `footer_block`. The `SimpleNamespace` supplies
 them ([rendering.md](rendering.md#the-services-api)).
+
+`tutorial_url()` is optional. When the setting `PAGES_TUTORIAL_URL` holds a
+URL, both pages show a "Tutorial" link to it; without the setting there is no
+link. The demo project points it at this page.
 
 ## Step 5: page 1, the form
 
@@ -296,24 +343,39 @@ them ([rendering.md](rendering.md#the-services-api)).
   main { max-width: 960px; margin: 0 auto; padding: 28px 16px; }
   h1 { font-size: 24px; margin: 0 0 20px; }
   label { display: block; font-weight: 600; margin: 18px 0 6px; }
-  input[type=text] { font: inherit; padding: 7px 10px; width: 320px; max-width: 100%;
-                     border: 1px solid #cbd5e1; border-radius: 6px; }
+  input[type=text], select { font: inherit; padding: 7px 10px; width: 320px; max-width: 100%;
+                             box-sizing: border-box; border: 1px solid #cbd5e1;
+                             border-radius: 6px; background: #fff; }
+  .picker { padding-bottom: 18px; border-bottom: 1px solid #e2e8f0; }
   .help { color: #64748b; font-size: 13px; margin: 4px 0 0; }
   .errorlist { color: #b91c1c; margin: 6px 0; padding-left: 18px; }
-  button { margin-top: 20px; background: #0f766e; color: #fff; border: 0; border-radius: 8px;
+  button { margin: 20px 0; background: #0f766e; color: #fff; border: 0; border-radius: 8px;
            padding: 10px 18px; font: inherit; cursor: pointer; }
 </style>
 </head>
 <body>
 <main>
   <h1>Edit a page</h1>
+
+  <form method="get" action="{% url 'page_edit' %}" class="picker">
+    <label for="page-picker">Open a page</label>
+    <select id="page-picker" name="page_slug" autocomplete="off">
+      <option value="">New page</option>
+      {% for slug in pages %}
+      <option value="{{ slug }}"{% if slug == current %} selected{% endif %}>{{ slug }}</option>
+      {% endfor %}
+    </select>
+    <p class="help">The stored pages. Choosing one loads it into the editor below.</p>
+  </form>
+
   <form method="post" action="{% url 'page_edit' %}">
     {% csrf_token %}
     {{ form.non_field_errors }}
 
     <label for="{{ form.page_slug.id_for_label }}">Page slug</label>
     {{ form.page_slug }}
-    <p class="help">Letters, digits, "-" and "_". The page is saved as <code>&lt;slug&gt;.pag</code>.</p>
+    <p class="help">Letters, digits, "-" and "_". Saving writes <code>&lt;slug&gt;.dtp</code>:
+      keep the slug to replace the page you opened, or type a new slug to create another page.</p>
     {{ form.page_slug.errors }}
 
     <label for="{{ form.body.id_for_label }}">Content</label>
@@ -322,7 +384,27 @@ them ([rendering.md](rendering.md#the-services-api)).
 
     <button type="submit">Save page</button>
   </form>
+  {% if tutorial_url %}
+  <p class="help"><a href="{{ tutorial_url }}">Tutorial: how this page is built</a></p>
+  {% endif %}
 </main>
+<script>
+  // Choosing a page reloads this one with ?page_slug=<slug>. Ask first when the editor has
+  // changes that were not saved: its hidden textarea always holds the current HTML.
+  document.addEventListener("DOMContentLoaded", () => {
+    const picker = document.getElementById("page-picker");
+    const body = document.querySelector("textarea[name=body]");
+    const opened = { slug: picker.value, html: body.value };
+    picker.addEventListener("change", () => {
+      const unsaved = body.value !== opened.html;
+      if (!unsaved || confirm("Open another page? The changes you did not save will be lost.")) {
+        picker.form.submit();
+      } else {
+        picker.value = opened.slug;
+      }
+    });
+  });
+</script>
 </body>
 </html>
 ```
@@ -335,9 +417,16 @@ What matters in this file:
   always holds the current HTML, plus the editor's configuration as JSON. A
   normal form submit therefore sends the content, with no JavaScript of yours.
 - `{% csrf_token %}` is required for the POST.
-- Opening `/pages/edit/?page_slug=about` loads `about.pag` into the editor,
-  so the same page edits existing pages. Saving with an existing slug
-  replaces that file.
+- **The list of pages** is a second, separate form that uses GET. Its
+  `<select>` is filled from the files in `PAGES_DIR`, with *New page* first.
+  Choosing an entry loads `/pages/edit/?page_slug=<slug>`, which puts that
+  page into the editor and its slug into the `page_slug` input.
+- Saving with the slug that was loaded replaces that file. Typing another
+  slug before saving creates a new file with the same content.
+- The script at the end only serves the list. It submits the GET form when
+  the choice changes, and asks first when the editor holds unsaved changes.
+  It runs on `DOMContentLoaded`, after the editor has started, so the
+  textarea already holds the HTML as the editor writes it.
 
 ## Step 6: page 2, the display page
 
@@ -357,13 +446,17 @@ What matters in this file:
           border: 1px solid #e2e8f0; border-radius: 10px; }
   .page-tools { max-width: 800px; margin: 0 auto 32px; padding: 0 4px;
                 font: 13px system-ui, sans-serif; }
+  .page-tools a { margin-inline-end: 16px; }
 </style>
 </head>
 <body>
 <div class="page">
   <main class="tp-document">{{ content|safe }}</main>
 </div>
-<p class="page-tools"><a href="{% url 'page_edit' %}?page_slug={{ page_slug|urlencode }}">Edit this page</a></p>
+<p class="page-tools">
+  <a href="{% url 'page_edit' %}?page_slug={{ page_slug|urlencode }}">Edit this page</a>
+  {% if tutorial_url %}<a href="{{ tutorial_url }}">Tutorial: how this page is built</a>{% endif %}
+</p>
 </body>
 </html>
 ```
@@ -383,11 +476,15 @@ What matters in this file:
 
 ## Try it
 
-1. Run the server and open `/pages/edit/`.
+The links open the pages on a development server at its default address,
+`127.0.0.1:8000`.
+
+1. Run the server and open [/pages/edit/](http://127.0.0.1:8000/pages/edit/).
 2. Type `about` as the slug, write something, insert a date with
    **Date & time**, and press **Save page**.
-3. You land on `/pages/view/?page_slug=about`. The file
-   `pages_data/about.pag` now exists and holds the stored HTML:
+3. You land on
+   [/pages/view/?page_slug=about](http://127.0.0.1:8000/pages/view/?page_slug=about).
+   The file `pages_data/about.dtp` now exists and holds the stored HTML:
 
    ```html
    <h1>About us</h1><p>Updated on <span data-tp="dynamic" data-key="today">Today</span></p>
@@ -395,7 +492,15 @@ What matters in this file:
 
    The display page shows the same content with the chip replaced:
    `Updated on 11 Dec 2026`.
-4. `/pages/view/?page_slug=missing` and `/pages/view/?page_slug=../about`
+4. Go back to [/pages/edit/](http://127.0.0.1:8000/pages/edit/). The
+   **Open a page** list now offers `about`. Choose it, and the page is in
+   the editor again. Change it and press **Save page**: `about.dtp` is
+   replaced.
+5. Open `about` once more, change the slug to `contact` and save. There are
+   now two files, `about.dtp` and `contact.dtp`, and the list offers both.
+6. [/pages/view/?page_slug=missing](http://127.0.0.1:8000/pages/view/?page_slug=missing)
+   and
+   [/pages/view/?page_slug=../about](http://127.0.0.1:8000/pages/view/?page_slug=../about)
    both answer 404.
 
 ## Security
@@ -420,7 +525,7 @@ What matters in this file:
   template code (typed `{{ 7*7 }}` is printed as text), or write outside
   `PAGES_DIR` (the slug check). See [security.md](security.md).
 - Keep the three safeguards when you change the code: the slug check in
-  `page_path`, the compile step in `page_view`, and `{% csrf_token %}` in the
+  `storage.py`, the compile step in `page_view`, and `{% csrf_token %}` in the
   form.
 
 ## Variations
@@ -431,8 +536,9 @@ What matters in this file:
 - **Another theme.** Replace `tp_settings.DEFAULT_THEME` with a theme key
   such as `"modern"`, or drop `theme_css(...)` and style `.tp-document`
   yourself.
-- **A list of pages.** `sorted(p.stem for p in pages_dir().glob("*.pag"))`
-  gives the slugs.
+- **An index of the pages.** `list_pages()` gives the slugs; print a link to
+  `/pages/view/?page_slug=<slug>` for each.
+- **Another file extension.** Change `EXTENSION` in `storage.py`.
 - **No page of your own.** `services.preview_document(body, "page", fmt="html")`
   returns a complete HTML document built by the package (`doc, errors`);
   return `doc.as_response(attachment=False)` from the view. You then style it

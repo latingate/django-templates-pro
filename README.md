@@ -121,6 +121,7 @@ The full list, in reading order, is in [docs/index.md](https://github.com/lating
 | [The editor](https://github.com/latingate/django-templates-pro/blob/master/docs/editor.md) | widget options, presets, skins, toolbar, JS API, styling |
 | [The admin](https://github.com/latingate/django-templates-pro/blob/master/docs/admin.md) | templates, blocks, constants, generated documents, previews, permissions |
 | [Rendering](https://github.com/latingate/django-templates-pro/blob/master/docs/rendering.md) | services API, formats, themes, page setup, stored documents, custom renderers |
+| [Tutorial: pages stored in files](https://github.com/latingate/django-templates-pro/blob/master/docs/tutorial-file-pages.md) | the editor in your own form, saving each page to a file, and a page of your own that shows it |
 | [Security](https://github.com/latingate/django-templates-pro/blob/master/docs/security.md) | the sandbox, sanitising, URL fetching, permissions |
 | [Settings](https://github.com/latingate/django-templates-pro/blob/master/docs/settings.md) | `TEMPLATES_PRO` reference |
 | [Management commands](https://github.com/latingate/django-templates-pro/blob/master/docs/commands.md) | `templates_pro_validate`, `templates_pro_samples`, `templates_pro_uninstall`, `seed_demo` |

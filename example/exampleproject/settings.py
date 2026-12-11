@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from django.urls import reverse_lazy
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = "demo-only-not-secret"
@@ -17,7 +19,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "templates_pro",
     "demo",
-    "pages",  # the recipe of docs/recipe-file-pages.md
+    "pages",  # the app of docs/tutorial-file-pages.md
 ]
 
 MIDDLEWARE = [
@@ -54,8 +56,9 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
-# Where the pages app keeps its <slug>.pag files.
+# The pages app: where it keeps its <slug>.dtp files, and the "Tutorial" link of its two pages.
 PAGES_DIR = BASE_DIR / "pages_data"
+PAGES_TUTORIAL_URL = reverse_lazy("docs_page", args=["tutorial-file-pages"])
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "/admin/login/"
 

@@ -11,24 +11,39 @@
   main { max-width: 960px; margin: 0 auto; padding: 28px 16px; }
   h1 { font-size: 24px; margin: 0 0 20px; }
   label { display: block; font-weight: 600; margin: 18px 0 6px; }
-  input[type=text] { font: inherit; padding: 7px 10px; width: 320px; max-width: 100%;
-                     border: 1px solid #cbd5e1; border-radius: 6px; }
+  input[type=text], select { font: inherit; padding: 7px 10px; width: 320px; max-width: 100%;
+                             box-sizing: border-box; border: 1px solid #cbd5e1;
+                             border-radius: 6px; background: #fff; }
+  .picker { padding-bottom: 18px; border-bottom: 1px solid #e2e8f0; }
   .help { color: #64748b; font-size: 13px; margin: 4px 0 0; }
   .errorlist { color: #b91c1c; margin: 6px 0; padding-left: 18px; }
-  button { margin-top: 20px; background: #0f766e; color: #fff; border: 0; border-radius: 8px;
+  button { margin: 20px 0; background: #0f766e; color: #fff; border: 0; border-radius: 8px;
            padding: 10px 18px; font: inherit; cursor: pointer; }
 </style>
 </head>
 <body>
 <main>
   <h1>Edit a page</h1>
+
+  <form method="get" action="{% url 'page_edit' %}" class="picker">
+    <label for="page-picker">Open a page</label>
+    <select id="page-picker" name="page_slug" autocomplete="off">
+      <option value="">New page</option>
+      {% for slug in pages %}
+      <option value="{{ slug }}"{% if slug == current %} selected{% endif %}>{{ slug }}</option>
+      {% endfor %}
+    </select>
+    <p class="help">The stored pages. Choosing one loads it into the editor below.</p>
+  </form>
+
   <form method="post" action="{% url 'page_edit' %}">
     {% csrf_token %}
     {{ form.non_field_errors }}
 
     <label for="{{ form.page_slug.id_for_label }}">Page slug</label>
     {{ form.page_slug }}
-    <p class="help">Letters, digits, "-" and "_". The page is saved as <code>&lt;slug&gt;.pag</code>.</p>
+    <p class="help">Letters, digits, "-" and "_". Saving writes <code>&lt;slug&gt;.dtp</code>:
+      keep the slug to replace the page you opened, or type a new slug to create another page.</p>
     {{ form.page_slug.errors }}
 
     <label for="{{ form.body.id_for_label }}">Content</label>
@@ -37,6 +52,26 @@
 
     <button type="submit">Save page</button>
   </form>
+  {% if tutorial_url %}
+  <p class="help"><a href="{{ tutorial_url }}">Tutorial: how this page is built</a></p>
+  {% endif %}
 </main>
+<script>
+  // Choosing a page reloads this one with ?page_slug=<slug>. Ask first when the editor has
+  // changes that were not saved: its hidden textarea always holds the current HTML.
+  document.addEventListener("DOMContentLoaded", () => {
+    const picker = document.getElementById("page-picker");
+    const body = document.querySelector("textarea[name=body]");
+    const opened = { slug: picker.value, html: body.value };
+    picker.addEventListener("change", () => {
+      const unsaved = body.value !== opened.html;
+      if (!unsaved || confirm("Open another page? The changes you did not save will be lost.")) {
+        picker.form.submit();
+      } else {
+        picker.value = opened.slug;
+      }
+    });
+  });
+</script>
 </body>
 </html>

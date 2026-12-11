@@ -221,7 +221,7 @@ never `settings` or a file name.
 | `/doc/<slug>/<pk>.<fmt>` | one document, e.g. `/doc/invoice-standard/1.pdf` |
 | `/editors/` | the editor widget in every preset and skin, a custom toolbar, and a Hebrew right-to-left editor with the text direction button (login required) |
 | `/my-letter/` | a page where a non-admin user writes a template and renders it for a chosen customer (login required) |
-| `/pages/edit/`, `/pages/view/?page_slug=…` | pages stored in files: a form with the editor that saves `<slug>.pag`, and the page that shows it ([recipe](recipe-file-pages.md)) |
+| `/pages/edit/`, `/pages/view/?page_slug=…` | pages stored in files: a form with the editor that saves `<slug>.dtp`, with a list to reopen a stored page, and the page that shows it ([tutorial](tutorial-file-pages.md)) |
 | `/docs/` | this documentation, rendered from the repository's Markdown files |
 | `/admin/` | templates, blocks, constants, generated documents, and the demo's own records |
 
@@ -265,7 +265,12 @@ Open these from `/`:
    watch the editor flip.
 6. **A user-facing editor.** On `/my-letter/`, write a letter, pick a
    customer and press **Save & render**.
-7. **Validation.** In `example/demo/doctemplate_types.py`, rename a field of
+7. **Pages stored in files.** On `/pages/edit/`, type a slug such as
+   `about`, write a page, insert a date with **Date & time** and press
+   **Save page**. The content is now in `pages_data/about.dtp`, and
+   `/pages/view/?page_slug=about` shows it with the date filled in. Back on
+   `/pages/edit/`, choose `about` in **Open a page** to edit it again.
+8. **Validation.** In `example/demo/doctemplate_types.py`, rename a field of
    a schema, restart, and run `python manage.py templates_pro_validate` to
    see which templates and blocks it breaks.
 
@@ -337,6 +342,7 @@ result.errors, result.warnings, result.variables
 | types with several models, shared groups, locale and currency hooks | `example/demo/doctemplate_types.py` |
 | a view that renders any template for an object | `document` in `example/demo/views.py` |
 | the editor in your own form, with server-side validation | `LetterForm` and `user_letter` in `example/demo/views.py` |
+| the editor without a database table: pages saved to files and shown in your own HTML page | `example/pages/`, explained in [tutorial-file-pages.md](tutorial-file-pages.md) |
 | every preset, skin and a custom toolbar | `GalleryForm` in `example/demo/views.py` |
 | constants computed in code | `example/demo/constants.py` |
 | a project theme (CSS and Typst style) | `THEMES` in `example/exampleproject/settings.py`, `example/demo/static/demo/northwind-theme.css` |

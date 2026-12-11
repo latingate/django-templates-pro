@@ -36,7 +36,7 @@ Support matrix: **Python 3.10+, Django 4.2+**. Don't use 3.11+ syntax/stdlib
 - `frontend/` = editor source (TipTap 3 + Vite, vanilla JS, no framework). The **built** bundle
   is committed in `src/templates_pro/static/templates_pro/editor/`. Consumers never need Node.
 - `example/` = demo project; `example/demo/samples/` = sample templates/blocks in stored-HTML form.
-  `example/pages/` = the app of `docs/recipe-file-pages.md`; the code blocks of that page must equal
+  `example/pages/` = the app of `docs/tutorial-file-pages.md`; the code blocks of that page must equal
   its files (`tests/test_demo_pages.py` checks it), so change both together.
   `example/run_demo.py` = one-command setup + runserver. Real wheels also ship `example/` and the
   docs (build hook `hatch_build.py`; not editable installs) for `templates_pro/demo/` (`python -m templates_pro.demo`,

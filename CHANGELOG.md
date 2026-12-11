@@ -6,10 +6,15 @@
   and returns the body, header and footer as HTML fragments, for content shown inside your own
   page or HTML that is not stored in a `DocumentTemplate`. The function itself is unchanged;
   it is now documented in `docs/rendering.md`.
-- Docs: a new recipe, `docs/recipe-file-pages.md`: a form with the editor that saves each page
-  to a `<slug>.pag` file, and a page that shows it.
-- Demo: the recipe runs as the `pages` app, at `/pages/edit/` and `/pages/view/?page_slug=…`
-  ("Pages in files" in the header). The files go to `pages_data/` in the demo folder.
+- Docs: a new tutorial, `docs/tutorial-file-pages.md`, with the full code and HTML of a
+  feature built on the editor without a database table: a form that saves each page to a
+  `<slug>.dtp` file, a list that reopens a stored page for editing, and a page of your own
+  that shows it.
+- Demo: the tutorial runs as the `pages` app, at `/pages/edit/` and `/pages/view/?page_slug=…`
+  ("Pages in files" in the header). The files go to `pages_data/` in the demo folder, and both
+  pages link to the tutorial.
+- Demo: in `/docs/`, links to the demo's own pages (written as `http://127.0.0.1:8000/…`)
+  follow the address the demo is served from, so they also work on another port.
 
 ## 0.5.0 — 2026-12-03
 

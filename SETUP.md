@@ -203,7 +203,7 @@ python manage.py runserver
 | <http://127.0.0.1:8000/> | **Sample Generated Documents**: every template rendered for real records, in each enabled format |
 | <http://127.0.0.1:8000/editors/> | the editor in all presets and skins, and a Hebrew RTL editor with the text direction button, outside the admin |
 | <http://127.0.0.1:8000/my-letter/> | a user-facing page where a user writes and renders a template |
-| <http://127.0.0.1:8000/pages/edit/> | a form with the editor that saves each page to a `<slug>.pag` file, and shows it at `/pages/view/` |
+| <http://127.0.0.1:8000/pages/edit/> | a form with the editor that saves each page to a `<slug>.dtp` file, and shows it at `/pages/view/` |
 | <http://127.0.0.1:8000/docs/> | the documentation (every `.md` file of the repository), in reading order |
 | <http://127.0.0.1:8000/admin/> | Document templates, Blocks, Constants, Generated documents (login admin / admin) |
 

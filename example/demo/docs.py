@@ -21,6 +21,10 @@ REPO = _COPY if _COPY.is_dir() else Path(__file__).resolve().parents[2]
 #: Links to this prefix are links to repository files (README.md uses them, for PyPI).
 GITHUB = "https://github.com/latingate/django-templates-pro/blob/master/"
 
+#: The pages link to the running demo at runserver's default address, which also works when
+#: they are read on GitHub. This viewer points such links at the address it is served from.
+LOCAL = "http://127.0.0.1:8000/"
+
 #: Where Markdown files are looked for (never node_modules, virtualenvs or build output).
 SEARCH = ("*.md", "docs/**/*.md", "example/*.md", "frontend/*.md")
 
@@ -45,7 +49,7 @@ SECTIONS: list[tuple[str, list[str]]] = [
         "docs/settings.md",
         "docs/security.md",
         "docs/html-contract.md",
-        "docs/recipe-file-pages.md",
+        "docs/tutorial-file-pages.md",
     ]),
     ("Running it", [
         "docs/commands.md",
@@ -119,6 +123,8 @@ def render(doc: Doc, docs: list[Doc]) -> tuple[str, list[tuple[int, str, str]]]:
     by_path = {d.path: d for d in docs}
 
     def resolve(target: str) -> str | None:
+        if target.startswith(LOCAL):
+            return "/" + target[len(LOCAL):]
         on_github = target.startswith(GITHUB)
         if not on_github and (target.startswith("#") or "://" in target or target.startswith("mailto:")):
             return target
