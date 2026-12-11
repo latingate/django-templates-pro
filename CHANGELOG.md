@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 — 2026-12-11
 
 - **Fonts in the editor.** A new toolbar item, `fontFamily`, is a list of fonts for the
   selected text. It is in the `full` preset. The list comes from the new
