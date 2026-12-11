@@ -17,6 +17,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "templates_pro",
     "demo",
+    "pages",  # the recipe of docs/recipe-file-pages.md
 ]
 
 MIDDLEWARE = [
@@ -53,6 +54,8 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Where the pages app keeps its <slug>.pag files.
+PAGES_DIR = BASE_DIR / "pages_data"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "/admin/login/"
 

@@ -26,16 +26,17 @@ is running, the same pages are browsable at `/docs/`.
 13. [Settings](settings.md): the `TEMPLATES_PRO` reference and system checks
 14. [Security](security.md): the sandbox, sanitising, URL fetching, permissions
 15. [HTML contract](html-contract.md): the markup the editor stores
+16. [Recipe: pages stored in files](recipe-file-pages.md): a form with the editor that saves `<slug>.pag` files, and a page that shows them
 
 ## Running it
 
-16. [Management commands](commands.md): `templates_pro_validate`, `templates_pro_samples`, `templates_pro_uninstall`, `seed_demo`
-17. [Operations](operations.md): schema changes, caching, performance, upgrades, backups
-18. [Troubleshooting](troubleshooting.md): symptoms, causes and fixes
+17. [Management commands](commands.md): `templates_pro_validate`, `templates_pro_samples`, `templates_pro_uninstall`, `seed_demo`
+18. [Operations](operations.md): schema changes, caching, performance, upgrades, backups
+19. [Troubleshooting](troubleshooting.md): symptoms, causes and fixes
 
 ## Working on the package
 
-19. [Development](development.md): layout, tests, building the editor
-20. [Releasing](releasing.md): publishing a new version to PyPI, step by step
-21. [Editor bundle](../frontend/README.md): the TipTap source
-22. [Changelog](../CHANGELOG.md)
+20. [Development](development.md): layout, tests, building the editor
+21. [Releasing](releasing.md): publishing a new version to PyPI, step by step
+22. [Editor bundle](../frontend/README.md): the TipTap source
+23. [Changelog](../CHANGELOG.md)

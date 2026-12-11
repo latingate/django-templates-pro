@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit a page</title>
+{{ form.media }}
+<style>
+  body { font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0;
+         color: #1f2937; background: #f8fafc; }
+  main { max-width: 960px; margin: 0 auto; padding: 28px 16px; }
+  h1 { font-size: 24px; margin: 0 0 20px; }
+  label { display: block; font-weight: 600; margin: 18px 0 6px; }
+  input[type=text] { font: inherit; padding: 7px 10px; width: 320px; max-width: 100%;
+                     border: 1px solid #cbd5e1; border-radius: 6px; }
+  .help { color: #64748b; font-size: 13px; margin: 4px 0 0; }
+  .errorlist { color: #b91c1c; margin: 6px 0; padding-left: 18px; }
+  button { margin-top: 20px; background: #0f766e; color: #fff; border: 0; border-radius: 8px;
+           padding: 10px 18px; font: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Edit a page</h1>
+  <form method="post" action="{% url 'page_edit' %}">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <label for="{{ form.page_slug.id_for_label }}">Page slug</label>
+    {{ form.page_slug }}
+    <p class="help">Letters, digits, "-" and "_". The page is saved as <code>&lt;slug&gt;.pag</code>.</p>
+    {{ form.page_slug.errors }}
+
+    <label for="{{ form.body.id_for_label }}">Content</label>
+    {{ form.body }}
+    {{ form.body.errors }}
+
+    <button type="submit">Save page</button>
+  </form>
+</main>
+</body>
+</html>

@@ -25,7 +25,8 @@ PACKAGED = HERE / "project"
 REPO = HERE.parents[2]
 #: Files the demo's /docs/ page shows, copied into ``_docs/`` (keep in sync with hatch_build.py).
 DOC_FILES = ("README.md", "SETUP.md", "CHANGELOG.md", "docs", "example/README.md", "frontend/README.md")
-IGNORE = shutil.ignore_patterns("db.sqlite3", "__pycache__", "*.pyc", "media", "staticfiles", ".DS_Store")
+IGNORE = shutil.ignore_patterns("db.sqlite3", "__pycache__", "*.pyc", "media", "staticfiles",
+                                "pages_data", ".DS_Store")
 
 
 def copy_demo(dest: Path) -> None:

@@ -3,7 +3,7 @@
 ## The services API
 
 ```python
-from templates_pro.services import render, render_to_response, generate
+from templates_pro.services import render, render_to_response, render_body, generate
 ```
 
 ### `render(template, obj=None, *, fmt=None, data=None, locale=None, sample=False, request=None, now=None, check_format=True, **kwargs)`
@@ -39,6 +39,40 @@ the optional WeasyPrint engine is selected but not installed).
 The same as `render(...).as_response()`. The file name comes from the
 template's *File name* field or the type's `filename`, with tokens filled in
 and made filesystem-safe.
+
+### `render_body(template, context, *, locale="en_US", now=None, request=None, currency=None)`
+
+The step before the output format: it runs compiled template source with a
+context and returns three HTML fragments, `(body, header, footer)`. Use it
+when you want the content inside a page of your own instead of a complete
+document, or when the HTML is not stored in a `DocumentTemplate`.
+
+`template` is any object with these three attributes:
+
+| Attribute | |
+|---|---|
+| `compiled` | Jinja source made by `compile_html(...).source` (a `DocumentTemplate` has it) |
+| `header_block`, `footer_block` | a `TemplateBlock` or `None`; an inactive block renders as `""` |
+
+`context` is a ready plain-data dict, as for `render(data=...)`. Blocks,
+constants and dynamic values in the body are filled in as usual. `locale`
+and `currency` set the formatting defaults (pass
+`templates_pro.conf.tp_settings.locale` for the project's locale), `now`
+fixes the current time, and `request` goes to `CONSTANTS_PROVIDER`. It raises
+`TemplateRenderError` and `UnsafeContextError` like `render`.
+
+```python
+from types import SimpleNamespace
+from templates_pro.core.compiler import compile_html
+from templates_pro.services import render_body
+
+result = compile_html(stored_html, schema={})          # {} = no variables allowed
+page = SimpleNamespace(compiled=result.source, header_block=None, footer_block=None)
+body, _header, _footer = render_body(page, {}, locale="en_GB")
+```
+
+Put `body` inside an element with `class="tp-document"`; the full example is
+in [recipe-file-pages.md](recipe-file-pages.md).
 
 ### Examples
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **`services.render_body` is public API.** It renders compiled template source with a context
+  and returns the body, header and footer as HTML fragments, for content shown inside your own
+  page or HTML that is not stored in a `DocumentTemplate`. The function itself is unchanged;
+  it is now documented in `docs/rendering.md`.
+- Docs: a new recipe, `docs/recipe-file-pages.md`: a form with the editor that saves each page
+  to a `<slug>.pag` file, and a page that shows it.
+- Demo: the recipe runs as the `pages` app, at `/pages/edit/` and `/pages/view/?page_slug=…`
+  ("Pages in files" in the header). The files go to `pages_data/` in the demo folder.
+
 ## 0.5.0 — 2026-12-03
 
 - **New command `templates_pro_uninstall`.** Run it before `pip uninstall`: it deletes the

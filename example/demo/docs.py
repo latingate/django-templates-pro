@@ -45,6 +45,7 @@ SECTIONS: list[tuple[str, list[str]]] = [
         "docs/settings.md",
         "docs/security.md",
         "docs/html-contract.md",
+        "docs/recipe-file-pages.md",
     ]),
     ("Running it", [
         "docs/commands.md",

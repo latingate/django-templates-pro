@@ -163,6 +163,27 @@ def test_preview_document():
     assert errors
 
 
+def test_render_body_with_a_plain_object():
+    """Public API: any object with compiled / header_block / footer_block will do."""
+    from types import SimpleNamespace
+
+    from templates_pro.core.compiler import compile_html
+
+    SiteConstant.objects.create(key="site_name", label="Site", value="Peltransport")
+    footer = make_block("foot", "<p>Bye</p>")
+    make_block("off", "<p>Hidden</p>", is_active=False)
+    source = compile_html(
+        '<p><span data-tp="const" data-key="site_name">S</span> '
+        '<span data-tp="dynamic" data-key="today">T</span></p>'
+        '<div data-tp="block" data-slug="foot"></div>', schema={}).source
+    page = SimpleNamespace(compiled=source, header_block=TemplateBlock.objects.get(slug="off"),
+                           footer_block=footer)
+    body, header, foot = services.render_body(page, {}, locale="en_GB",
+                                              now=dt.datetime(2026, 3, 5, 12, 0))
+    assert "Peltransport" in body and "5 Mar 2026" in body and "<p>Bye</p>" in body
+    assert header == "" and foot == "<p>Bye</p>"
+
+
 def test_unregistered_type_reported():
     t = DocumentTemplate(name="X", slug="x", template_type="ghost", body="")
     with pytest.raises(ValidationError, match="not registered"):

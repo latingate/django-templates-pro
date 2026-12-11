@@ -21,6 +21,7 @@ python manage.py runserver
 | `/` | **Sample Generated Documents**: every template rendered for real records in each enabled format |
 | `/editors/` | the widget in all presets and skins, a custom toolbar, and a Hebrew RTL editor with the text direction button, outside the admin |
 | `/my-letter/` | a user-facing page where a user writes and renders their own template |
+| `/pages/edit/`, `/pages/view/?page_slug=…` | pages stored in files: a form with the editor that saves `<slug>.pag`, and the page that shows it ([recipe](../docs/recipe-file-pages.md)) |
 | `/docs/` | the documentation: every Markdown file of the repository, rendered and in reading order |
 | `/admin/` | templates, blocks (with "used by"), constants, generated documents |
 

@@ -36,6 +36,8 @@ Support matrix: **Python 3.10+, Django 4.2+**. Don't use 3.11+ syntax/stdlib
 - `frontend/` = editor source (TipTap 3 + Vite, vanilla JS, no framework). The **built** bundle
   is committed in `src/templates_pro/static/templates_pro/editor/`. Consumers never need Node.
 - `example/` = demo project; `example/demo/samples/` = sample templates/blocks in stored-HTML form.
+  `example/pages/` = the app of `docs/recipe-file-pages.md`; the code blocks of that page must equal
+  its files (`tests/test_demo_pages.py` checks it), so change both together.
   `example/run_demo.py` = one-command setup + runserver. Real wheels also ship `example/` and the
   docs (build hook `hatch_build.py`; not editable installs) for `templates_pro/demo/` (`python -m templates_pro.demo`,
   copies it to a folder and runs it; `DOC_FILES` there must match `hatch_build.py`). So the demo must
@@ -90,7 +92,7 @@ npm run watch
 npm run contract                   # editor round-trip fixtures → tests/fixtures/editor_roundtrip/
 
 cd example && python manage.py migrate && python manage.py seed_demo && python manage.py runserver
-# admin / admin; pages: /, /editors/, /my-letter/, /docs/, /admin/
+# admin / admin; pages: /, /editors/, /my-letter/, /pages/edit/, /docs/, /admin/
 
 # new migration for the package:
 DJANGO_SETTINGS_MODULE=tests.settings python -c "import sys;sys.path[:0]=['.','src'];import django;django.setup();from django.core.management import call_command;call_command('makemigrations','templates_pro')"
@@ -98,8 +100,8 @@ DJANGO_SETTINGS_MODULE=tests.settings python -c "import sys;sys.path[:0]=['.','s
 
 ## Conventions
 
-- Public API = `templates_pro.services` (`render`, `render_to_response`, `generate`, `preview_document`,
-  `get_constants`), `templates_pro.register/TemplateType/Var/Group/ListOf`, `widgets.TemplateEditorWidget`,
+- Public API = `templates_pro.services` (`render`, `render_to_response`, `render_body`, `generate`,
+  `preview_document`, `get_constants`), `templates_pro.register/TemplateType/Var/Group/ListOf`, `widgets.TemplateEditorWidget`,
   `core.renderers.register_renderer`, settings keys. Changes there need a CHANGELOG entry and docs.
 - User-visible strings in Django code use `gettext_lazy`. The editor UI is English (i18n is a roadmap item).
 - Tests: add a test for every bug fix; security-relevant changes need a test in `test_compiler.py` /

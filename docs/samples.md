@@ -221,6 +221,7 @@ never `settings` or a file name.
 | `/doc/<slug>/<pk>.<fmt>` | one document, e.g. `/doc/invoice-standard/1.pdf` |
 | `/editors/` | the editor widget in every preset and skin, a custom toolbar, and a Hebrew right-to-left editor with the text direction button (login required) |
 | `/my-letter/` | a page where a non-admin user writes a template and renders it for a chosen customer (login required) |
+| `/pages/edit/`, `/pages/view/?page_slug=…` | pages stored in files: a form with the editor that saves `<slug>.pag`, and the page that shows it ([recipe](recipe-file-pages.md)) |
 | `/docs/` | this documentation, rendered from the repository's Markdown files |
 | `/admin/` | templates, blocks, constants, generated documents, and the demo's own records |
 

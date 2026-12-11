@@ -12,6 +12,7 @@ venv/
 frontend/node_modules/
 example/db.sqlite3
 example/media/
+example/pages_data/
 example/staticfiles/
 .DS_Store
 # NOTE: src/templates_pro/static/templates_pro/editor/ (built bundle) IS committed.
