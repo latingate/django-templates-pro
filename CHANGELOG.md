@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 — 2026-12-11
 
 - **`services.render_body` is public API.** It renders compiled template source with a context
   and returns the body, header and footer as HTML fragments, for content shown inside your own
