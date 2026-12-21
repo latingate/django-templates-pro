@@ -141,6 +141,14 @@ export class TemplateEditor {
       element: this.page,
       extensions,
       content: (this.textarea && this.textarea.value.trim()) || '',
+      editorProps: {
+        handlePaste: (view, event) => this.handleImageFiles(event, event.clipboardData && event.clipboardData.files),
+        handleDrop: (view, event, slice, moved) => {
+          if (moved) return false
+          const at = view.posAtCoords({ left: event.clientX, top: event.clientY })
+          return this.handleImageFiles(event, event.dataTransfer && event.dataTransfer.files, at && at.pos)
+        },
+      },
       onUpdate: () => this.sync(),
       onSelectionUpdate: () => this.updateToolbar(),
       onTransaction: () => this.updateToolbar(),
@@ -638,6 +646,8 @@ export class TemplateEditor {
             (f.options || []).map((o) => (o.group
               ? h('optgroup', { label: o.group }, o.options.map((x) => h('option', { value: x.value, selected: x.value === f.value }, x.label)))
               : h('option', { value: o.value, selected: o.value === f.value }, o.label))))
+        } else if (f.type === 'file') {
+          input = h('input', { name: f.name, type: 'file', accept: f.accept || '' })
         } else {
           input = h('input', { name: f.name, type: f.type || 'text', value: f.value ?? '', placeholder: f.placeholder || '' })
         }
@@ -646,7 +656,7 @@ export class TemplateEditor {
         f.row = row
         form.append(row)
       }
-      const values = () => Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value]))
+      const values = () => Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.type === 'file' ? (el.files[0] || null) : el.value]))
       const sync = () => fields.forEach((f) => f.showIf && f.row.classList.toggle('is-hidden', !f.showIf(values())))
       form.addEventListener('input', sync)
       form.addEventListener('change', sync)
@@ -1054,17 +1064,77 @@ export class TemplateEditor {
   }
 
   async insertImage() {
+    const upload = this.config.uploadUrl
     const v = await this.dialog({
       title: 'Image',
       fields: [
-        { name: 'src', label: 'Image URL', placeholder: '/media/logo.png or https://…', help: 'PDF/DOCX output only loads images from your static/media files or allowed URL prefixes.' },
+        ...(upload ? [{ name: 'file', label: 'Upload an image', type: 'file', accept: (this.config.imageTypes || []).join(','), help: 'PNG, JPEG or GIF. You can also paste or drop an image into the text.' }] : []),
+        { name: 'src', label: upload ? 'Or an image URL' : 'Image URL', placeholder: '/media/logo.png or https://…', help: 'PDF/DOCX output only loads images from your static/media files or allowed URL prefixes.' },
         { name: 'alt', label: 'Description (alt text)' },
         { name: 'width', label: 'Width in px (optional)', type: 'number' },
       ],
       submitLabel: 'Insert',
     })
-    if (!v || !v.src) return
-    this.editor.chain().focus().setImage({ src: v.src.trim(), alt: v.alt || '', ...(v.width ? { width: v.width } : {}) }).run()
+    if (!v) return
+    const src = v.file ? await this.uploadImage(v.file) : (v.src || '').trim()
+    if (!src) return
+    this.editor.chain().focus().setImage({ src, alt: v.alt || '', ...(v.width ? { width: v.width } : {}) }).run()
+  }
+
+  // Paste or drop of image files: upload them and insert the returned URLs.
+  handleImageFiles(event, files, pos) {
+    const images = Array.from(files || []).filter((f) => f.type.startsWith('image/'))
+    if (!images.length || !this.config.uploadUrl) return false
+    event.preventDefault()
+    ;(async () => {
+      let at = pos
+      for (const file of images) {
+        const src = await this.uploadImage(file)
+        if (!src) continue
+        const image = { type: 'image', attrs: { src, alt: '' } }
+        if (at == null) {
+          this.editor.chain().focus().insertContent(image).run()
+        } else {
+          this.editor.chain().focus().insertContentAt(at, image).run()
+          at = this.editor.state.selection.to
+        }
+      }
+    })()
+    return true
+  }
+
+  // Returns the URL of the uploaded image, or null (the reason is flashed).
+  async uploadImage(file) {
+    const types = this.config.imageTypes || []
+    if (types.length && !types.includes(file.type)) {
+      this.flash('Only PNG, JPEG and GIF images can be uploaded.')
+      return null
+    }
+    const max = this.config.imageMaxSize
+    if (max && file.size > max) {
+      this.flash(`The image is larger than ${Math.round((max / 1048576) * 10) / 10} MB.`)
+      return null
+    }
+    const data = new FormData()
+    data.append('file', file)
+    this.flash('Uploading image…')
+    try {
+      const res = await fetch(this.config.uploadUrl, {
+        method: 'POST',
+        body: data,
+        credentials: 'same-origin',
+        headers: { 'X-CSRFToken': this.csrfToken() },
+      })
+      const answer = await res.json().catch(() => ({}))
+      if (!res.ok || !answer.url) {
+        this.flash(answer.error || `The upload failed (${res.status}).`)
+        return null
+      }
+      return answer.url
+    } catch (e) {
+      this.flash('The upload failed: the server could not be reached.')
+      return null
+    }
   }
 
   // ------------------------------------------------------------- preview

@@ -14,6 +14,8 @@ Options:
 ``types_field``    name of a multi-select field of type keys (used by blocks)
 ``height``         editor height in px
 ``preview``        show the Preview button (needs templates_pro.urls)
+``upload``         offer image upload, paste and drop (needs templates_pro.urls and
+                   ``UPLOAD_PERMISSION`` not False)
 ``direction``      "ltr" | "rtl" | "auto" (auto: by the locale)
 ``direction_field`` name of a form field holding the direction (editor follows it)
 ``locale_field``   name of a form field holding the locale (used when direction is auto)
@@ -71,7 +73,8 @@ def font_choices() -> list[dict[str, str]]:
 
 def editor_config(*, preset=None, skin=None, template_type=None, type_field=None,
                   types_field=None, height=None, preview=True, toolbar=None,
-                  placeholder="", direction=None, direction_field=None, locale_field=None) -> dict:
+                  placeholder="", direction=None, direction_field=None, locale_field=None,
+                  upload=True) -> dict:
     """Build the JSON config the editor bundle reads (also usable from your own JS pages)."""
     from .models import SiteConstant, TemplateBlock
     from .registry import all_types
@@ -84,6 +87,14 @@ def editor_config(*, preset=None, skin=None, template_type=None, type_field=None
             preview_url = reverse("templates_pro:preview")
         except NoReverseMatch:
             preview_url = None
+    from .uploads import IMAGE_TYPES, uploads_enabled
+
+    upload_url = None
+    if upload and uploads_enabled():
+        try:
+            upload_url = reverse("templates_pro:upload_image")
+        except NoReverseMatch:
+            upload_url = None
     blocks = [
         {"slug": b.slug, "name": b.name, "category": b.category,
          "types": b.template_types or [], "html": b.body}
@@ -116,6 +127,9 @@ def editor_config(*, preset=None, skin=None, template_type=None, type_field=None
         "typeField": type_field,
         "typesField": types_field,
         "previewUrl": preview_url,
+        "uploadUrl": upload_url,
+        "imageMaxSize": tp_settings.IMAGE_MAX_SIZE,
+        "imageTypes": sorted(set(IMAGE_TYPES.values())),
         "outputFormats": list(tp_settings.OUTPUT_FORMATS),
         "types": [t.to_json() for t in all_types()],
         "blocks": blocks,
@@ -140,13 +154,13 @@ class TemplateEditorWidget(forms.Textarea):
 
     def __init__(self, attrs=None, *, preset=None, skin=None, template_type=None, type_field=None,
                  types_field=None, height=None, preview=True, toolbar=None, placeholder="",
-                 direction=None, direction_field=None, locale_field=None):
+                 direction=None, direction_field=None, locale_field=None, upload=True):
         super().__init__(attrs)
         self.options = dict(preset=preset, skin=skin, template_type=template_type,
                             type_field=type_field, types_field=types_field, height=height,
                             preview=preview, toolbar=toolbar, placeholder=placeholder,
                             direction=direction, direction_field=direction_field,
-                            locale_field=locale_field)
+                            locale_field=locale_field, upload=upload)
 
     class Media:
         js = [EDITOR_JS]

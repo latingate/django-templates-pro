@@ -26,7 +26,8 @@ Support matrix: **Python 3.10+, Django 4.2+**. Don't use 3.11+ syntax/stdlib
   `<app>/doctemplate_types.py`, autodiscovered in `apps.py`), `models.py`, `services.py`
   (public API), `widgets.py`, `forms.py`, `admin.py`, `views.py` (previews), `fetchers.py`,
   `themes.py`, `conf.py` (`settings.TEMPLATES_PRO` dict with defaults), `checks.py`, `signals.py`,
-  `engines.py` (registers the PDF renderer chosen by `PDF_ENGINE`, at startup and on setting changes).
+  `uploads.py` (editor image uploads, `UPLOAD_PERMISSION`), `engines.py` (registers the PDF
+  renderer chosen by `PDF_ENGINE`, at startup and on setting changes).
 - `samples/`: optional app `templates_pro.samples` = starter content for pip users. Sample types
   (`sample_*` keys, dict contexts, no models) + `content/` (manifest, blocks, templates in
   stored-HTML form, `sample-` slugs, logo as a data URI) + `loader.py`; loaded by
@@ -134,6 +135,5 @@ DJANGO_SETTINGS_MODULE=tests.settings python -c "import sys;sys.path[:0]=['.','s
 - Editor UI translations (UI is English; documents can be RTL).
 - DOCX: RTL bullet/numbering placement not verified in Word (LibreOffice shows bullets on the left).
 - Template versions history / restore (only a version counter today).
-- Image upload endpoint for the editor (today: URL or pasted data URI).
 - Per-tenant constants (today: one global set + CONSTANTS_PROVIDER(request)).
 - Optional inline conditions (today conditions are block-level sections).

@@ -50,6 +50,7 @@ does this. For your own storage, use
 | `toolbar` | list of item names | overrides the preset |
 | `height` | px | minimum height |
 | `preview` | `True` / `False` | Preview button (needs `templates_pro.urls`) |
+| `upload` | `True` (default) / `False` | image upload, paste and drop ([Images](#images)) |
 | `placeholder` | text | empty-editor hint |
 | `direction` | `"auto"` (default), `"ltr"`, `"rtl"` | text direction; *auto* follows the locale |
 | `direction_field` | form field name | direction follows that field (the admin uses `direction`) |
@@ -88,9 +89,50 @@ lists the ones in the editor and the other extensions TipTap offers.
 - **Condition**: select content → **Condition**.
 - **Blocks** appear as framed previews; **Change** swaps the block, **Remove**
   removes it. Edit block content under *Admin → Blocks*.
+- **Images**: click **Image** and upload a file or give a URL, or paste or drop an
+  image into the text ([Images](#images)).
 - **Preview** renders the unsaved content with sample data as HTML, PDF or TXT.
 - Problems such as unknown fields or missing blocks are shown in red, and the
   status bar counts them.
+
+## Images
+
+The **Image** button asks for a URL, alt text and an optional width. When
+`templates_pro.urls` is included, the dialog also has a file field, and an
+image file pasted or dropped into the text is uploaded and inserted where it
+lands.
+
+- Uploads accept PNG, JPEG and GIF, the formats that HTML, PDF and DOCX can all
+  show. The server reads the first bytes of the file and refuses anything else,
+  whatever the file is called. SVG is refused because it can carry scripts, and
+  WebP because DOCX cannot embed it.
+- Files go to Django's default storage, under `IMAGE_UPLOAD_TO`
+  (`templates_pro/images/%Y/%m/`), with a random name, and the editor stores
+  the storage's URL. The PDF and DOCX renderers read `MEDIA_URL` files through
+  that storage. If your storage gives absolute URLs (S3, a CDN), add their
+  prefix to `ALLOWED_URL_PREFIXES` so PDF and DOCX can load them.
+- The size limit is `IMAGE_MAX_SIZE` (5 MB).
+- Who may upload is `UPLOAD_PERMISSION`:
+
+| Value | Who may upload |
+|---|---|
+| `"templates_pro.change_documenttemplate"` (default) | users with that permission |
+| any other `"app_label.codename"` | users with that permission |
+| `None` | any logged-in user |
+| a callable `(request) -> bool` | your own rule; it is called only for logged-in users |
+| `False` | nobody: no endpoint, and the editor shows no upload controls |
+
+```python
+def can_upload(request):
+    return request.user.groups.filter(name="Editors").exists()
+
+TEMPLATES_PRO = {"UPLOAD_PERMISSION": can_upload}
+```
+
+The editor hides the upload controls only when uploads are off or
+`upload=False` is passed to the widget. A user who is refused sees the
+server's message. Uploaded files are not deleted when they are removed from a
+template.
 
 ## Fonts
 

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **Image upload in the editor.** The Image dialog has a file field, and image files pasted
+  or dropped into the text are uploaded and inserted. The new endpoint
+  `templates_pro:upload_image` (in `templates_pro.urls`) accepts PNG, JPEG and GIF,
+  recognised by their first bytes, and saves them under a random name in the default
+  storage.
+- New settings: `UPLOAD_PERMISSION` (who may upload: a permission, default
+  `templates_pro.change_documenttemplate`; `None` = any logged-in user; a callable
+  `(request) -> bool`; `False` = uploads off), `IMAGE_UPLOAD_TO`
+  (`"templates_pro/images/%Y/%m/"`) and `IMAGE_MAX_SIZE` (5 MB).
+- New widget option `upload` (default `True`), and the editor config keys `uploadUrl`,
+  `imageMaxSize` and `imageTypes`.
+- New system checks `templates_pro.E006` (`UPLOAD_PERMISSION`) and `templates_pro.E007`
+  (`IMAGE_MAX_SIZE`).
+
 ## 0.7.0 — 2026-12-11
 
 - **Fonts in the editor.** A new toolbar item, `fontFamily`, is a list of fonts for the

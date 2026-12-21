@@ -94,6 +94,11 @@ a URL and returns `{"string": bytes, "mime_type": str}`.
   in mind: CSS can't run code, but it can restyle or hide content.
 - Preview endpoints require login and `PREVIEW_PERMISSION` (default
   `templates_pro.change_documenttemplate`).
+- The image upload endpoint requires login, a CSRF token and
+  `UPLOAD_PERMISSION` (same default; `False` turns it off). It accepts only
+  PNG, JPEG and GIF, recognised by their first bytes (never SVG, which can
+  carry scripts), up to `IMAGE_MAX_SIZE`, and saves them under a random name
+  in `IMAGE_UPLOAD_TO`; the client's file name is not used.
 - Your own pages that save user-written templates should call
   `full_clean()`, or `compile_html()` and check `.errors`.
 

@@ -127,7 +127,7 @@ the converters need no change.
 | DragHandle | `@tiptap/extension-drag-handle` | a handle to drag blocks (React and Vue versions exist as `-react` and `-vue-3`) |
 | InvisibleCharacters | `@tiptap/extension-invisible-characters` | shows spaces, line breaks and paragraph ends |
 | FindAndReplace | `@tiptap/extension-find-and-replace` | search, highlight and replace text |
-| FileHandler | `@tiptap/extension-file-handler` | reacts to dropped or pasted files; a base for image upload |
+| FileHandler | `@tiptap/extension-file-handler` | reacts to dropped or pasted files; not needed: the editor uploads pasted and dropped images itself ([editor.md](editor.md#images)) |
 | UniqueID | `@tiptap/extension-unique-id` | an ID attribute on every node; the sanitiser would remove the attribute on save |
 | Collaboration, CollaborationCaret | `@tiptap/extension-collaboration`, `@tiptap/extension-collaboration-caret` | several people editing at once; needs a sync server |
 | Paste handler | not found on npm as `@tiptap/extension-paste-handler` | cleans content pasted from Word, Excel and Google Docs |

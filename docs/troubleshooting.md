@@ -83,6 +83,10 @@ python manage.py templates_pro_validate   # templates and blocks that no longer 
 | Page numbers are empty | HTML and TXT have no pages | page numbers appear in PDF and DOCX only |
 | A font is not used in PDF | Typst cannot find it | add its folder to `TYPST_FONT_PATHS` and name it in the theme's `font` |
 | A font chosen in the editor looks different in the PDF | the server does not have that font, so Typst used the next one of the entry | put the font files in a folder of `TYPST_FONT_PATHS`, or choose a font Typst always has ([editor.md](editor.md#fonts)) |
+| Upload: "You are not allowed to upload images." | the user lacks `UPLOAD_PERMISSION` | grant `templates_pro.change_documenttemplate`, or change the setting ([editor.md](editor.md#images)) |
+| Upload: "Only PNG, JPEG and GIF images can be uploaded." | the file is another format (SVG, WebP, HEIC…) | convert it to PNG or JPEG |
+| An uploaded image shows in the editor but not in the PDF | the storage gives absolute URLs (S3, a CDN) | add the storage's URL prefix to `ALLOWED_URL_PREFIXES` |
+| `templates_pro.E006` / `E007` | `UPLOAD_PERMISSION` or `IMAGE_MAX_SIZE` has a value of the wrong kind | see [settings.md](settings.md) |
 | `templates_pro.E005` | an entry of `FONTS` has a character that is not allowed in a font name, or more than eight names | write it as plain names, e.g. `'Inter, "Noto Sans", sans-serif'` |
 
 ## Right-to-left

@@ -35,6 +35,11 @@ DEFAULTS: dict[str, Any] = {
     "URL_FETCHER": None,  # dotted path; default: templates_pro.fetchers.safe_url_fetcher
     "ALLOWED_URL_PREFIXES": [],  # remote image/CSS URL prefixes allowed in PDF/DOCX
     "PREVIEW_PERMISSION": "templates_pro.change_documenttemplate",
+    # Image uploads from the editor: a permission, None (any logged-in user),
+    # a callable(request) -> bool, or False (uploads off)
+    "UPLOAD_PERMISSION": "templates_pro.change_documenttemplate",
+    "IMAGE_UPLOAD_TO": "templates_pro/images/%Y/%m/",  # strftime path in the default storage
+    "IMAGE_MAX_SIZE": 5 * 1024 * 1024,  # bytes
     # Editor defaults (overridable per widget)
     "EDITOR": {"preset": "full", "skin": "default", "height": 460},
     # The editor's font list. An entry is a CSS font-family value (the first name is the

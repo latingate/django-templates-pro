@@ -1,6 +1,6 @@
-"""Preview endpoints used by the editor and the admin.
+"""Preview and image-upload endpoints used by the editor and the admin.
 
-Include in your project URLconf (staff only by default)::
+Include in your project URLconf (``PREVIEW_PERMISSION`` / ``UPLOAD_PERMISSION``)::
 
     path("templates-pro/", include("templates_pro.urls")),
 """
@@ -12,7 +12,7 @@ import json
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponse, HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET, require_POST
 
@@ -21,6 +21,7 @@ from .core.engine import TemplateRenderError
 from .core.renderers import RendererUnavailable, all_renderers
 from .models import DocumentTemplate
 from .services import preview_document, render
+from .uploads import UploadError, can_upload, save_image, uploads_enabled
 
 
 def _check_permission(user):
@@ -76,6 +77,24 @@ def live_preview(request):
     if errors:
         return _error_page(errors)
     return doc.as_response(attachment=fmt not in ("html", "pdf", "txt"))
+
+
+@require_POST
+def upload_image(request):
+    """Save an image posted by the editor (field ``file``); answer ``{"url": ...}``.
+
+    Answers JSON errors (``{"error": ...}``) instead of redirecting to the login page,
+    because the editor calls it with ``fetch``.
+    """
+    if not uploads_enabled():
+        raise Http404("Image uploads are off.")
+    if not can_upload(request):
+        return JsonResponse({"error": "You are not allowed to upload images."}, status=403)
+    try:
+        url = save_image(request.FILES.get("file"))
+    except UploadError as exc:
+        return JsonResponse({"error": str(exc)}, status=exc.status)
+    return JsonResponse({"url": url})
 
 
 @login_required

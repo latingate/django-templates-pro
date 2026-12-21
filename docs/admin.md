@@ -106,6 +106,7 @@ The admin uses Django's model permissions.
 | edit constants | `templates_pro.change_siteconstant` |
 | see issued documents | `templates_pro.view_generateddocument` |
 | use the previews | `PREVIEW_PERMISSION` (default `templates_pro.change_documenttemplate`) |
+| upload images in the editor | `UPLOAD_PERMISSION` (default `templates_pro.change_documenttemplate`) |
 
 Anyone who can edit templates of a type can print every value its
 `build_context()` returns. See [security.md](security.md#3-plain-data-contexts).
