@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 — 2026-12-21
 
 - **Image upload in the editor.** The Image dialog has a file field, and image files pasted
   or dropped into the text are uploaded and inserted. The new endpoint
