@@ -16,7 +16,8 @@ examples.
 | Repeat section | `<div data-tp="repeat" data-path="order.items" data-as="item">…</div>` | `{% for item in tp_iter(order["items"]) %}…{% endfor %}` |
 | Repeated row | `<tr data-tp-repeat="invoice.lines" data-tp-as="line">…</tr>` | `{% for line in … %}<tr>…</tr>{% endfor %}` |
 | Condition | `<div data-tp="if" data-path="invoice.discount" data-op="gt" data-value="0">…</div>` | `{% if tp_test(invoice["discount"], "gt", "0") %}…{% endif %}` |
-| Text direction | `<p dir="rtl">…</p>` (also on `h1`–`h4`, `ul`, `ol`, `li`, `blockquote`, `td`, `th`) | kept as is |
+| Text direction | `<p dir="rtl">…</p>` (also on `h1`–`h4`, `ul`, `ol`, `li`, `blockquote`, `td`, `th`, `table`, `div`) | kept as is |
+| Email HTML | `<table width="600" cellpadding="0" bgcolor="#fff"><tbody><tr><td valign="top" style="padding: 8px">Name<br>Title</td></tr></tbody></table>` | kept as is |
 
 Rules:
 
@@ -37,6 +38,17 @@ Rules:
   the value of the entry chosen in the editor's font list, kept as written
   ([editor.md](editor.md#fonts)). A span may carry `color` and `font-size` in
   the same `style`.
+- Email HTML (the editor's HTML source mode, [editor.md](editor.md#html-source)):
+  `style` is kept as written on blocks, cells, tables, rows, images, links and
+  the inline formatting (`span`, `strong`, `em`, `u`, `s`). Tables, rows and
+  cells keep the legacy attributes `width`, `height`, `align`, `valign`,
+  `bgcolor` (and `cellpadding`, `cellspacing`, `border` on `table`); `img` keeps
+  `width`, `height` and `border`; `div` stays a `div` (with `style`, `dir`,
+  `align`). Text may sit straight in a `td`, `th`, `div`, `li` or the
+  document, with no `<p>`: the editor writes it back that way. A table with a
+  `<colgroup>` (made by the editor) gets TipTap's computed `min-width`; one
+  without keeps having none. Images are inline (they may sit in a `p`, a cell
+  or an `a`).
 - Anything else is ordinary rich text filtered by the allowlist (see
   [security.md](security.md#4-html-sanitising)).
 

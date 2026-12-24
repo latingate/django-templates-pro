@@ -31,7 +31,8 @@ TEMPLATES_PRO = {
 | `UPLOAD_PERMISSION` | `"templates_pro.change_documenttemplate"` | who may upload images in the editor: a permission, `None` (any logged-in user), a callable `(request) -> bool`, or `False` (uploads off); see [editor.md](editor.md#images) |
 | `IMAGE_UPLOAD_TO` | `"templates_pro/images/%Y/%m/"` | strftime path in the default storage for uploaded images |
 | `IMAGE_MAX_SIZE` | `5 * 1024 * 1024` | largest image upload, in bytes |
-| `EDITOR` | `{"preset": "full", "skin": "default", "height": 460}` | widget defaults |
+| `SOURCE_PERMISSION` | `"templates_pro.change_documenttemplate"` | who gets the editor's HTML source mode: same values as `UPLOAD_PERMISSION`; `False` = nobody. Checked when the widget knows the request; see [editor.md](editor.md#html-source) |
+| `EDITOR` | `{"preset": "full", "skin": "default", "height": 460, "source": None}` | widget defaults; `"source"`: `None` = HTML source mode with the `full` preset only, `True` = every preset, `False` = off |
 | `FONTS` | eight entries, from `'Arial, "Noto Sans", "Noto Sans Hebrew", sans-serif'` to `'"Libertinus Serif", Georgia, serif'` | the editor's font list: CSS `font-family` values, or `{"label": ..., "family": ...}`; `[]` hides the list ([editor.md](editor.md#fonts)) |
 | `STORAGE` | `None` | `STORAGES` alias for generated files (`None` = default storage) |
 | `UPLOAD_TO` | `"templates_pro/generated/%Y/%m/"` | strftime path for generated files |
@@ -48,5 +49,6 @@ TEMPLATES_PRO = {
 | `templates_pro.E005` | an entry of `FONTS` is not a usable `font-family` value |
 | `templates_pro.E006` | `UPLOAD_PERMISSION` is not a permission, `None`, a callable or `False` |
 | `templates_pro.E007` | `IMAGE_MAX_SIZE` is not a positive number of bytes |
+| `templates_pro.E008` | `SOURCE_PERMISSION` is not a permission, `None`, a callable or `False` |
 | `templates_pro.W001` | an enabled format's library is not available (e.g. `PDF_ENGINE = "weasyprint"` without Pango) |
 | `templates_pro.W002` | no template types are registered |

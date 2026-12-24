@@ -77,7 +77,7 @@ exclude = ["**/db.sqlite3", "**/__pycache__", "**/*.pyc", "**/.DS_Store", "**/me
 [tool.hatch.build.targets.wheel.hooks.custom]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "docs", "frontend/src", "frontend/scripts", "frontend/package.json", "frontend/package-lock.json", "frontend/vite.config.js", "frontend/README.md", "example", "README.md", "SETUP.md", "CHANGELOG.md", "LICENSE", "noxfile.py", "hatch_build.py", "requirements*.txt"]
+include = ["src", "tests", "docs", "frontend/src", "frontend/scripts", "frontend/package.json", "frontend/package-lock.json", "frontend/vite.config.js", "frontend/vite.source.config.js", "frontend/README.md", "example", "README.md", "SETUP.md", "CHANGELOG.md", "LICENSE", "noxfile.py", "hatch_build.py", "requirements*.txt"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "tests.settings"

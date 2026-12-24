@@ -41,14 +41,20 @@ ruff check .
 cd frontend
 npm install
 npm run build        # writes src/templates_pro/static/templates_pro/editor/
-npm run watch        # rebuild on change (unminified, with source maps)
+                     # (templates-pro-editor.js/.css, and templates-pro-source.js:
+                     # the source mode's CodeMirror view, a second build)
+npm run watch        # rebuild the editor on change (unminified, with source maps)
 npm run contract     # re-generate tests/fixtures/editor_roundtrip/
+npm test             # self-test of html.js and the source mode's toolbar
 ```
 
 Commit the built bundle. It ships inside the wheel, so projects never need
 Node. After changing node markup in `extensions.js` or the compiler, run
 `npm run contract` and `pytest tests/test_contract.py`: these check that
-what the real editor emits compiles identically.
+what the real editor emits compiles identically, and that the email
+signatures of `tests/fixtures/signatures/` come back from the editor and the
+sanitiser unchanged. To add a signature fixture, put its HTML there and run
+`npm run contract`.
 
 ## Checking PDF and DOCX output by eye
 

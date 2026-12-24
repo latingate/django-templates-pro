@@ -51,20 +51,26 @@ does this. For your own storage, use
 | `height` | px | minimum height |
 | `preview` | `True` / `False` | Preview button (needs `templates_pro.urls`) |
 | `upload` | `True` (default) / `False` | image upload, paste and drop ([Images](#images)) |
+| `source` | `None` (default), `True`, `False` | HTML source mode ([HTML source](#html-source)); `None` = only with the `full` preset |
+| `request` | the current request | who gets source mode (`SOURCE_PERMISSION`); or use `bind_request()` |
 | `placeholder` | text | empty-editor hint |
 | `direction` | `"auto"` (default), `"ltr"`, `"rtl"` | text direction; *auto* follows the locale |
 | `direction_field` | form field name | direction follows that field (the admin uses `direction`) |
 | `locale_field` | form field name | locale used when direction is *auto* (the admin uses `locale`) |
 
 Project-wide defaults go in `TEMPLATES_PRO["EDITOR"]`, e.g.
-`{"preset": "simple", "skin": "paper", "height": 500}`.
+`{"preset": "simple", "skin": "paper", "height": 500, "source": True}`.
 
 ### Toolbar items
 
 `undo redo blockType fontFamily fontSize bold italic underline strike color highlight
 clear alignLeft alignCenter alignRight alignJustify textDirection bulletList orderedList
 blockquote hr link image table variable constant dynamic block repeat
-condition insert preview fullscreen`
+condition insert source preview fullscreen`
+
+`source` (the HTML source mode) is shown only when it is allowed (see
+[HTML source](#html-source)); then it is added before `preview` even when the
+preset or your `toolbar` list leaves it out.
 
 Separators: `"|"` starts a new group, `"/"` starts a new row, and `">"`
 right-aligns the rest.
@@ -187,6 +193,87 @@ Mono in a Typst PDF, and Times New Roman, Arial and Courier New in DOCX.
 A letter that the chosen font does not have is taken from the next font, so
 Hebrew text set in a Latin-only font is still readable in a PDF.
 
+## HTML source
+
+The **`</>`** button (`source`, in the `full` preset next to *Preview*)
+switches the editor to the HTML of the document and back. It is meant for
+HTML written elsewhere, such as email signatures: paste it, check it, and go
+back to the editor.
+
+- The HTML is shown indented, with line numbers and colours (CodeMirror 6).
+  The code view is a separate file, `templates-pro-source.js`, loaded the
+  first time someone opens source mode, so it costs nothing until then. If it
+  cannot be loaded, a plain text box is used.
+- The HTML is the stored form described in [html-contract.md](html-contract.md):
+  fields, constants, blocks, repeats and conditions appear as their
+  `<span data-tp="…">` / `<div data-tp="…">` elements, never as template
+  syntax. `{{ … }}` typed in the source stays text.
+- While source mode is on, every toolbar item except `</>`, *Preview* and
+  *Full screen* is disabled. *Preview* shows the HTML in the source view.
+- The form field always holds what the source view shows: saving the form
+  in source mode saves that HTML (cleaned by the sanitiser, as always).
+- Source mode is always left to right, even in a right-to-left editor.
+- Going back to the editor loads the HTML. If the editor would remove part
+  of it (an element, an attribute or a style property it does not support),
+  a warning lists what, with **Back to source** (to fix it) and **Remove and
+  continue**. Indentation and the order of attributes are not reported.
+
+### Who gets it
+
+| | |
+|---|---|
+| widget option `source` | `True` / `False`; `None` (default) = `EDITOR["source"]` |
+| `TEMPLATES_PRO["EDITOR"]["source"]` | `None` (default) = only with the `full` preset; `True` = every preset |
+| `TEMPLATES_PRO["SOURCE_PERMISSION"]` | who may use it (default `"templates_pro.change_documenttemplate"`); same values as `UPLOAD_PERMISSION`: a permission, `None` (any logged-in user), a callable `(request) -> bool`, or `False` (nobody) |
+
+A widget is drawn without the request, so the permission is checked only
+when the widget is given one. The package admin does it. In your own
+`ModelAdmin`, add the mixin; in your own views, call `bind_request()`:
+
+```python
+from templates_pro.admin import TemplateEditorAdminMixin
+from templates_pro.widgets import bind_request
+
+class SignatureAdmin(TemplateEditorAdminMixin, admin.ModelAdmin):
+    ...
+
+def edit_signature(request):
+    form = SignatureForm(request.POST or None)
+    bind_request(form, request)        # source mode follows SOURCE_PERMISSION
+    ...
+```
+
+Without a request, only `SOURCE_PERMISSION = False` hides the button. That is
+not a security gap: the HTML of every save goes through the same sanitiser,
+whoever wrote it, so the permission only decides who sees a power-user tool.
+
+### Supported HTML
+
+What the editor keeps (and the sanitiser allows), beyond its own toolbar
+formatting:
+
+| | |
+|---|---|
+| tables | `table`, `tbody`, `tr`, `td`, `th` with `width`, `height`, `align`, `valign`, `bgcolor`, `colspan`, `rowspan`; on `table` also `cellpadding`, `cellspacing`, `border` |
+| `style` | inline CSS on `p`, headings, `div`, `span`, `a`, `strong`, `em`, `u`, `s`, `img`, lists, `blockquote`, `table`, `tr`, `td`, `th`, kept as written ([allowed properties](security.md)) |
+| images | `img` with `src`, `alt`, `title`, `width`, `height`, `border`, `style`; inline, so they can sit in a line of text or in a link (`<a><img></a>`) |
+| links | `a` with `href` (`http(s):`, `mailto:`, `tel:`, `/…`, `#…`), `target`, `rel`, `title`, `style` |
+| containers | `div` (with `style`, `dir`, `align`) stays a `div`; text written straight in a `td`, `div` or the document gets no `<p>` around it |
+| text | `br`, `&nbsp;`, `b`/`strong`, `i`/`em`, `u`, `s`/`strike`/`del`, `sub`, `sup`, `code` |
+| direction | `dir="rtl"` / `dir="ltr"` on blocks, cells, tables and `div`s |
+
+The editor writes some things in its own way, which the warning does not
+report: `<b>` comes back as `<strong>`, `<i>` as `<em>`, `<strike>` and `<del>`
+as `<s>`, and a `<thead>`/`<tfoot>` row moves into `<tbody>`. A table made in
+the editor (with the *Table* button) has a `<colgroup>` and a `min-width`; a
+table written without a `<colgroup>` keeps having none. Not kept: `class`,
+`<font>`, `<center>`, `<caption>`, comments, and everything the sanitiser
+removes (`<script>`, `<iframe>`, event handlers, `javascript:` URLs…).
+
+PDF and DOCX ignore the legacy table attributes (`width`, `align`, `valign`,
+`bgcolor` on tables and cells); they follow the same settings written as CSS
+in `style`. HTML output keeps both.
+
 ## Right-to-left (Hebrew, Arabic…)
 
 The writing surface follows the document's direction: set the template's
@@ -227,7 +314,8 @@ rebuilding:
 
 Main classes: `.tp-editor`, `.tp-toolbar`, `.tp-surface`, `.tp-chip--var|const|dynamic`,
 `.tp-blocknode`, `.tp-section--repeat|if`, `.tp-pop` (popovers are appended
-to `<body>`), `.tp-modal`.
+to `<body>`), `.tp-modal`, `.tp-editor--source` and `.tp-source` (HTML source
+mode).
 
 ## JavaScript API
 
@@ -240,6 +328,9 @@ const ed = TemplatesPro.get(root)        // TemplateEditor instance
 ed.editor                                 // the TipTap Editor
 ed.editor.getHTML()
 ed.openPicker({ tab: 'fields' })
+
+ed.html()                                 // the HTML as stored (what the form saves)
+ed.toggleSource()                         // HTML source mode on/off
 
 // Initialise manually with your own config (see widgets.editor_config()):
 TemplatesPro.init(element, config)

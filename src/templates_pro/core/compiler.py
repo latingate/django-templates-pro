@@ -50,13 +50,18 @@ DROP_CONTENT_TAGS = {
 }  # fmt: skip
 
 GLOBAL_ATTRS = {"style", "class", "dir"}
+# Legacy presentational attributes of email HTML (tables laid out for mail clients).
+_CELL_ATTRS = {"width", "height", "align", "valign", "bgcolor"}
 TAG_ATTRS = {
     "a": {"href", "target", "rel", "title"},
-    "img": {"src", "alt", "title", "width", "height"},
-    "td": {"colspan", "rowspan", "colwidth"},
-    "th": {"colspan", "rowspan", "colwidth", "scope"},
+    "img": {"src", "alt", "title", "width", "height", "border"},
+    "table": {"width", "height", "align", "cellpadding", "cellspacing", "border", "bgcolor"},
+    "tr": {"height", "align", "valign", "bgcolor"},
+    "td": {"colspan", "rowspan", "colwidth"} | _CELL_ATTRS,
+    "th": {"colspan", "rowspan", "colwidth", "scope"} | _CELL_ATTRS,
     "col": {"span", "width"},
     "ol": {"start", "type"},
+    "div": {"align"},
 }
 
 ALLOWED_STYLE_PROPS = {
@@ -69,10 +74,19 @@ ALLOWED_STYLE_PROPS = {
     "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
     "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
     "float", "page-break-before", "page-break-after", "break-before", "break-after",
+    # email HTML
+    "display", "min-height", "max-height", "background", "border-spacing", "table-layout",
+    "text-indent", "mso-line-height-rule", "mso-table-lspace", "mso-table-rspace",
 }  # fmt: skip
 _STYLE_VALUE_RE = re.compile(r"^[#%(),.\-\w\s'\"/]+$")
 _STYLE_BAD = ("url(", "expression", "javascript:", "@import", "\\", "/*", "<", ">")
 _CLASS_RE = re.compile(r"^[A-Za-z0-9_\- ]+$")
+_INT_RE = re.compile(r"^[0-9,]{1,10}$")  # colspan, colwidth (a list), start...
+_SIZE_RE = re.compile(r"^[0-9]{1,5}(?:\.[0-9]{1,2})?(?:%|px)?$")  # width="600", "100%"
+_SMALL_INT_RE = re.compile(r"^[0-9]{1,3}$")  # border, cellpadding, cellspacing
+_COLOR_RE = re.compile(r"^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]{3,20})$")  # bgcolor
+_ALIGN_VALUES = {"left", "right", "center", "justify"}
+_VALIGN_VALUES = {"top", "middle", "bottom", "baseline"}
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_\-]{0,99}$")
 _IMG_DATA_RE = re.compile(r"^data:image/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=\s]+$", re.I)
 
@@ -303,8 +317,28 @@ class _Compiler(HTMLParser):
                 value = value.strip().lower()
                 if value not in ("ltr", "rtl", "auto"):
                     continue
-            elif name in ("colspan", "rowspan", "span", "start", "width", "height", "colwidth"):
-                if not re.match(r"^[0-9,]{1,10}$", value):
+            elif name in ("colspan", "rowspan", "span", "start", "colwidth"):
+                if not _INT_RE.match(value):
+                    continue
+            elif name in ("width", "height"):
+                value = value.strip()
+                if not (_INT_RE.match(value) or _SIZE_RE.match(value)):
+                    continue
+            elif name in ("border", "cellpadding", "cellspacing"):
+                value = value.strip()
+                if not _SMALL_INT_RE.match(value):
+                    continue
+            elif name == "bgcolor":
+                value = value.strip()
+                if not _COLOR_RE.match(value):
+                    continue
+            elif name == "align":
+                value = value.strip().lower()
+                if value not in _ALIGN_VALUES:
+                    continue
+            elif name == "valign":
+                value = value.strip().lower()
+                if value not in _VALIGN_VALUES:
                     continue
             parts.append(f'{name}="{_escape_attr(value)}"')
         if tag == "a" and attrs.get("target") == "_blank":

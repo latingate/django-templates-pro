@@ -88,6 +88,8 @@
   content: attr(data-placeholder); color: var(--tp-muted); float: inline-start; height: 0; pointer-events: none; }
 
 .tp-page .ProseMirror table { border-collapse: collapse; width: 100%; table-layout: fixed; margin: .5em 0; }
+/* A table with its own width (email HTML) keeps it, and its own layout. */
+.tp-page .ProseMirror table[width], .tp-page .ProseMirror table[style*="width"] { width: auto; table-layout: auto; }
 .tp-page .ProseMirror td, .tp-page .ProseMirror th { border: 1px solid var(--tp-border); padding: 5px 8px; vertical-align: top; position: relative; }
 .tp-page .ProseMirror th { background: var(--tp-toolbar); text-align: start; }
 .tp-page .ProseMirror .selectedCell::after { content: ""; position: absolute; inset: 0; background: rgba(37, 99, 235, .12); pointer-events: none; }
@@ -189,6 +191,23 @@
   border-radius: 6px; background: var(--tp-bg); color: var(--tp-fg); }
 .tp-field small { font-size: 11px; }
 .tp-dialog__actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 4px; }
+.tp-dialog__message { font-size: 13px; }
+.tp-dialog__message p { margin: 0 0 4px; }
+.tp-dialog__message ul { margin: 0; padding-inline-start: 18px; max-height: 200px; overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+
+/* HTML source mode: always left to right, even in a right-to-left editor. */
+.tp-source { direction: ltr; text-align: left; min-height: inherit; display: flex; flex-direction: column; cursor: auto; }
+.tp-editor--fullscreen .tp-source { flex: 1; }
+.tp-source__loading { padding: var(--tp-pad, 16px); color: var(--tp-muted); font-size: 13px; }
+.tp-source__text, .tp-source .cm-editor { flex: 1; min-height: inherit; width: 100%; border: 0; margin: 0; }
+.tp-source__text { padding: 12px 14px; resize: vertical; background: var(--tp-bg); color: var(--tp-fg); white-space: pre; overflow: auto;
+  font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; tab-size: 2; outline: none; }
+.tp-source .cm-editor { font-size: 13px; background: var(--tp-bg); color: var(--tp-fg); }
+.tp-source .cm-editor.cm-focused { outline: none; }
+.tp-source .cm-scroller { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; line-height: 1.55; }
+.tp-source .cm-gutters { background: var(--tp-toolbar); color: var(--tp-muted); border-right: 1px solid var(--tp-border); }
+.tp-editor--source .tp-toolbar :disabled { opacity: .35; cursor: default; }
 
 .tp-menu { min-width: 220px; padding: 4px 0; display: flex; flex-direction: column; }
 .tp-menu__item { text-align: left; border: 0; background: none; padding: 6px 12px; font: inherit; color: var(--tp-fg); cursor: pointer; }

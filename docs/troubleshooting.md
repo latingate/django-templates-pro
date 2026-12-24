@@ -87,6 +87,8 @@ python manage.py templates_pro_validate   # templates and blocks that no longer 
 | Upload: "Only PNG, JPEG and GIF images can be uploaded." | the file is another format (SVG, WebP, HEIC…) | convert it to PNG or JPEG |
 | An uploaded image shows in the editor but not in the PDF | the storage gives absolute URLs (S3, a CDN) | add the storage's URL prefix to `ALLOWED_URL_PREFIXES` |
 | `templates_pro.E006` / `E007` | `UPLOAD_PERMISSION` or `IMAGE_MAX_SIZE` has a value of the wrong kind | see [settings.md](settings.md) |
+| `templates_pro.E008` | `SOURCE_PERMISSION` has a value of the wrong kind | see [settings.md](settings.md) |
+| "Some HTML is not supported by the editor" when leaving HTML source mode | the HTML has something the editor does not keep (`class`, `<font>`, an unknown style property…) | fix it in the source, or continue without it; see [editor.md](editor.md#html-source) |
 | `templates_pro.E005` | an entry of `FONTS` has a character that is not allowed in a font name, or more than eight names | write it as plain names, e.g. `'Inter, "Noto Sans", sans-serif'` |
 
 ## Right-to-left

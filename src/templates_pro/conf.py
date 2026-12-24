@@ -40,8 +40,12 @@ DEFAULTS: dict[str, Any] = {
     "UPLOAD_PERMISSION": "templates_pro.change_documenttemplate",
     "IMAGE_UPLOAD_TO": "templates_pro/images/%Y/%m/",  # strftime path in the default storage
     "IMAGE_MAX_SIZE": 5 * 1024 * 1024,  # bytes
-    # Editor defaults (overridable per widget)
-    "EDITOR": {"preset": "full", "skin": "default", "height": 460},
+    # Who gets the editor's HTML source mode (when the widget knows the request): same
+    # values as UPLOAD_PERMISSION; False turns source mode off everywhere
+    "SOURCE_PERMISSION": "templates_pro.change_documenttemplate",
+    # Editor defaults (overridable per widget). "source": None = HTML source mode with
+    # the "full" preset only; True/False = with every preset / never
+    "EDITOR": {"preset": "full", "skin": "default", "height": 460, "source": None},
     # The editor's font list. An entry is a CSS font-family value (the first name is the
     # label) or {"label": ..., "family": ...}. PDF and DOCX use the first font they have;
     # the fonts after it are the fallbacks. [] hides the font list.

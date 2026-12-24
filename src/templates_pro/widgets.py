@@ -20,6 +20,11 @@ Options:
 ``direction_field`` name of a form field holding the direction (editor follows it)
 ``locale_field``   name of a form field holding the locale (used when direction is auto)
 ``toolbar``        explicit list of toolbar items, overriding the preset
+``source``         offer the HTML source mode (``None``: ``EDITOR["source"]``, by default
+                   only with the "full" preset). Who gets it is ``SOURCE_PERMISSION``,
+                   checked when the widget knows the request: see :func:`bind_request`
+                   (the package admin does it for you).
+``request``        the current request, for ``SOURCE_PERMISSION`` (or use :func:`bind_request`)
 
 The font list of the ``fontFamily`` toolbar item comes from ``TEMPLATES_PRO["FONTS"]``.
 """
@@ -27,6 +32,7 @@ The font list of the ``fontFamily`` toolbar item comes from ``TEMPLATES_PRO["FON
 from __future__ import annotations
 
 from django import forms
+from django.templatetags.static import static
 from django.urls import NoReverseMatch, reverse
 
 from .conf import tp_settings
@@ -36,6 +42,8 @@ from .core.renderers import font_families
 
 EDITOR_JS = "templates_pro/editor/templates-pro-editor.js"
 EDITOR_CSS = "templates_pro/editor/templates-pro-editor.css"
+#: The code view of the HTML source mode; the editor loads it the first time it is opened.
+SOURCE_JS = "templates_pro/editor/templates-pro-source.js"
 
 COMMON_CURRENCIES = ["USD", "EUR", "GBP", "ILS", "CHF", "JPY", "CAD", "AUD", "SEK", "NOK", "DKK",
                      "PLN", "CZK", "INR", "CNY", "BRL", "MXN", "ZAR"]
@@ -71,10 +79,44 @@ def font_choices() -> list[dict[str, str]]:
     return parse_fonts(tp_settings.FONTS)[0]
 
 
+def source_allowed(*, source=None, preset=None, request=None) -> bool:
+    """Whether the editor offers the HTML source mode.
+
+    ``source`` (the widget option) wins over ``EDITOR["source"]``; when both are ``None``,
+    only the "full" preset has it. ``SOURCE_PERMISSION = False`` turns it off everywhere.
+    With a ``request``, its user must pass ``SOURCE_PERMISSION``; without one, the
+    setting alone decides (the sanitiser runs on every save either way).
+    """
+    from .uploads import check_permission
+
+    rule = tp_settings.SOURCE_PERMISSION
+    if rule is False:
+        return False
+    defaults = tp_settings.EDITOR
+    if source is None:
+        source = defaults.get("source")
+    if source is None:
+        source = (preset or defaults.get("preset", "full")) == "full"
+    if not source:
+        return False
+    return request is None or check_permission(rule, request)
+
+
+def bind_request(form, request) -> None:
+    """Give every :class:`TemplateEditorWidget` of ``form`` (an instance) the request.
+
+    The widget then offers the HTML source mode only to users who pass
+    ``SOURCE_PERMISSION``. Call it in your view after creating the form.
+    """
+    for field in form.fields.values():
+        if isinstance(field.widget, TemplateEditorWidget):
+            field.widget.request = request
+
+
 def editor_config(*, preset=None, skin=None, template_type=None, type_field=None,
                   types_field=None, height=None, preview=True, toolbar=None,
                   placeholder="", direction=None, direction_field=None, locale_field=None,
-                  upload=True) -> dict:
+                  upload=True, source=None, request=None) -> dict:
     """Build the JSON config the editor bundle reads (also usable from your own JS pages)."""
     from .models import SiteConstant, TemplateBlock
     from .registry import all_types
@@ -118,6 +160,8 @@ def editor_config(*, preset=None, skin=None, template_type=None, type_field=None
         "skin": skin or defaults.get("skin", "default"),
         "height": height or defaults.get("height", 460),
         "toolbar": toolbar,
+        "source": source_allowed(source=source, preset=preset, request=request),
+        "sourceViewUrl": static(SOURCE_JS),
         "placeholder": str(placeholder or ""),
         "templateType": template_type,
         "direction": direction or "auto",
@@ -154,13 +198,15 @@ class TemplateEditorWidget(forms.Textarea):
 
     def __init__(self, attrs=None, *, preset=None, skin=None, template_type=None, type_field=None,
                  types_field=None, height=None, preview=True, toolbar=None, placeholder="",
-                 direction=None, direction_field=None, locale_field=None, upload=True):
+                 direction=None, direction_field=None, locale_field=None, upload=True,
+                 source=None, request=None):
         super().__init__(attrs)
         self.options = dict(preset=preset, skin=skin, template_type=template_type,
                             type_field=type_field, types_field=types_field, height=height,
                             preview=preview, toolbar=toolbar, placeholder=placeholder,
                             direction=direction, direction_field=direction_field,
-                            locale_field=locale_field, upload=upload)
+                            locale_field=locale_field, upload=upload, source=source)
+        self.request = request
 
     class Media:
         js = [EDITOR_JS]
@@ -170,5 +216,5 @@ class TemplateEditorWidget(forms.Textarea):
         context = super().get_context(name, value, attrs)
         widget_id = context["widget"]["attrs"].get("id") or f"id_{name}"
         context["widget"]["tp_config_id"] = f"{widget_id}_tpconfig"
-        context["widget"]["tp_config"] = editor_config(**self.options)
+        context["widget"]["tp_config"] = editor_config(**self.options, request=self.request)
         return context

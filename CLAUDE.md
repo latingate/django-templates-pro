@@ -15,6 +15,13 @@ Support matrix: **Python 3.10+, Django 4.2+**. Don't use 3.11+ syntax/stdlib
 `GeneratedField`, `Field.choices` callables in migrations). Every module has
 `from __future__ import annotations`.
 
+## Rules (read and follow)
+
+- `.claude/rules/planning-rules.md`: plans in `.plans/`, their naming, sections and open-question format.
+- `.claude/rules/features-rules.md`: feature docs in `.features/`, kept in sync with the code.
+- `.claude/rules/versioning-rules.md`: branches, commits, merges and releases (here the version lives in
+  `src/templates_pro/__init__.py` `__version__`; see `docs/releasing.md`).
+
 ## Architecture (read before changing anything)
 
 - `core/` is **pure Python, no Django imports**: `schema.py` (Var/Group/ListOf), `compiler.py`
@@ -36,6 +43,8 @@ Support matrix: **Python 3.10+, Django 4.2+**. Don't use 3.11+ syntax/stdlib
 - `fonts/`: bundled Noto Sans + Noto Sans Hebrew (OFL, keep `OFL.txt`), always on Typst's font path.
 - `frontend/` = editor source (TipTap 3 + Vite, vanilla JS, no framework). The **built** bundle
   is committed in `src/templates_pro/static/templates_pro/editor/`. Consumers never need Node.
+  Two builds: `vite.config.js` (the editor) and `vite.source.config.js` (`templates-pro-source.js`,
+  the CodeMirror view of the HTML source mode, loaded on first use; IIFE builds cannot split).
 - `example/` = demo project; `example/demo/samples/` = sample templates/blocks in stored-HTML form.
   `example/pages/` = the app of `docs/tutorial-file-pages.md`; the code blocks of that page must equal
   its files (`tests/test_demo_pages.py` checks it), so change both together.
@@ -56,7 +65,9 @@ Support matrix: **Python 3.10+, Django 4.2+**. Don't use 3.11+ syntax/stdlib
    converts models to dicts. Never pass model instances into the engine.
 4. **HTML contract** (`docs/html-contract.md`) is shared by `frontend/src/extensions.js` and
    `core/compiler.py`. Change both together, then run `cd frontend && npm run build && npm run contract`
-   and `pytest tests/test_contract.py`.
+   and `pytest tests/test_contract.py`. The schema list lives in `frontend/src/schema.js` (shared by
+   `editor.js` and `scripts/contract.mjs`). Email HTML (source mode) must round-trip:
+   `tests/fixtures/signatures/` → `editor_roundtrip/signatures--*` must equal the source.
 5. **URL fetching** for PDF/DOCX goes through `fetchers.safe_url_fetcher` (data:, STATIC, MEDIA,
    allowlisted prefixes only). WeasyPrint ≥68 uses a `URLFetcher` class; `renderers/pdf.py:adapt_fetcher`
    bridges the classic dict-returning function API. Keep both working.
@@ -91,6 +102,7 @@ cd frontend && npm install
 npm run build                      # → src/templates_pro/static/templates_pro/editor/ (commit it)
 npm run watch
 npm run contract                   # editor round-trip fixtures → tests/fixtures/editor_roundtrip/
+npm test                           # self-test of html.js / source mode (node, happy-dom)
 
 cd example && python manage.py migrate && python manage.py seed_demo && python manage.py runserver
 # admin / admin; pages: /, /editors/, /my-letter/, /pages/edit/, /docs/, /admin/
@@ -119,10 +131,17 @@ DJANGO_SETTINGS_MODULE=tests.settings python -c "import sys;sys.path[:0]=['.','s
 - `extensions.js`: custom nodes (tpVariable/tpConstant/tpDynamic inline atoms, tpBlock atom,
   tpRepeat/tpIf containers, TpTableRow with `repeat`/`as` attrs, `{{` trigger). Node views only
   re-render on attr changes (re-rendering on selection swallowed clicks).
-- `editor.js`: `TemplateEditor` (toolbar presets, picker, format popover, dialogs, preview).
+- `editor.js`: `TemplateEditor` (toolbar presets, picker, format popover, dialogs, preview,
+  HTML source mode: `toggleSource`, toolbar item `source`, config keys `source`/`sourceViewUrl`).
+  Always read/write the document through `html()` / `toEditor()`: `html.js` `fromEditor()` drops
+  the `<p data-tp-bare>` wrappers (text without a `<p>` in cells/divs), restores `style` as written
+  from `data-tp-style` (ProseMirror sets styles via the CSSOM, which rewrites them: rgb(), longhands,
+  unknown props such as `mso-*` dropped) and the trailing empty `<p>` TipTap keeps after a table.
   Popovers are appended to `<body>` and wrapped in a `<div>`. Don't put popover classes on a `<form>`:
   inputs named `style` shadow `form.style` (DOM clobbering).
 - Config comes from `widgets.editor_config()` via `json_script`; keep keys in sync.
+- Source mode permission: widgets get no request; `SOURCE_PERMISSION` is checked only with
+  `widget.request` (`bind_request(form, request)`, `admin.TemplateEditorAdminMixin`).
 - Fonts: toolbar item `fontFamily` (TipTap FontFamily) lists `config.fonts`, built by
   `widgets.parse_fonts()` from `TEMPLATES_PRO["FONTS"]` (bad entries: check E005). The stored
   value is a CSS font-family list; `core.renderers.font_families()` splits and validates it for
