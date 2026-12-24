@@ -5,7 +5,7 @@
 
 import { Node, Extension, mergeAttributes } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
-import { TableRow } from '@tiptap/extension-table'
+import { Table, TableRow, TableCell, TableHeader } from '@tiptap/extension-table'
 
 const safeJSON = (raw) => {
   if (!raw) return null
@@ -128,7 +128,7 @@ export const TpDynamic = chipNode({ name: 'tpDynamic', kind: 'dynamic', keyAttr:
 // unsetTextDirection commands, but it declares `dir` only when the editor has a global
 // direction, and then writes dir="…" on every node. Declare it here on the blocks the
 // renderers honour, with no default, so only an explicit choice is stored.
-export const DIR_TYPES = ['paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList', 'listItem', 'tableCell', 'tableHeader']
+export const DIR_TYPES = ['paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList', 'listItem', 'tableCell', 'tableHeader', 'tpDiv', 'table']
 
 export const TpTextDirection = Extension.create({
   name: 'tpTextDirection',
@@ -352,6 +352,145 @@ export const TpIf = sectionNode({
     ['value', 'data-value', ''],
   ],
   describe: (ctx, node, pos) => ctx.describeCondition(node.attrs, pos),
+})
+
+// ---------------------------------------------------------------- email HTML
+// HTML written in source mode (email signatures above all) keeps what the author wrote:
+// inline styles, the legacy table attributes, generic <div>s, and text directly in a
+// table cell or <div>. The sanitiser (compiler.TAG_ATTRS, clean_style) allows the same.
+
+// An HTML attribute stored as it is, or left out.
+const plainAttr = (name) => ({
+  default: null,
+  parseHTML: (el) => el.getAttribute(name),
+  renderHTML: (a) => (a[name] === null || a[name] === undefined ? {} : { [name]: a[name] }),
+})
+
+// Legacy presentational attributes, per node type.
+export const LEGACY_ATTRS = {
+  table: ['width', 'height', 'align', 'cellpadding', 'cellspacing', 'border', 'bgcolor'],
+  tableRow: ['height', 'align', 'valign', 'bgcolor'],
+  tableCell: ['width', 'height', 'align', 'valign', 'bgcolor'],
+  tableHeader: ['width', 'height', 'align', 'valign', 'bgcolor'],
+  image: ['border'],
+  tpDiv: ['align'],
+}
+
+// Style properties another attribute of the node already owns: they are left out of
+// the node's own `style`, so the toolbar keeps working (and nothing is written twice).
+const OWNED_STYLE = {
+  paragraph: ['text-align'],
+  heading: ['text-align'],
+  textStyle: ['color', 'font-family', 'font-size'],
+}
+
+export const STYLE_TYPES = [
+  'paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList', 'listItem',
+  'table', 'tableRow', 'tableCell', 'tableHeader', 'image', 'tpDiv',
+  'textStyle', 'link', 'bold', 'italic', 'underline', 'strike',
+]
+
+const styleDecls = (style) => (style || '').split(';').map((d) => {
+  const i = d.indexOf(':')
+  return i < 0 ? null : [d.slice(0, i).trim().toLowerCase(), d.slice(i + 1).trim()]
+}).filter((d) => d && d[0] && d[1])
+
+// The `style` an element keeps, without the properties its node type owns.
+export function residualStyle(el, owned = []) {
+  let skip = owned
+  // A table the editor made (it has a <colgroup>) gets its min-width from TipTap.
+  if (el.tagName === 'TABLE' && [...el.children].some((c) => c.tagName === 'COLGROUP')) skip = [...owned, 'min-width']
+  const kept = styleDecls(el.getAttribute('style')).filter(([p]) => !skip.includes(p))
+  return kept.length ? kept.map(([p, v]) => `${p}: ${v}`).join('; ') : null
+}
+
+export const TpEmailAttrs = Extension.create({
+  name: 'tpEmailAttrs',
+  addGlobalAttributes() {
+    const out = STYLE_TYPES.map((type) => ({
+      types: [type],
+      attributes: {
+        style: {
+          default: null,
+          parseHTML: (el) => residualStyle(el, OWNED_STYLE[type]),
+          // ProseMirror writes `style` through the CSS object model, which rewrites it
+          // (shorthands expanded, colours as rgb(), unknown properties such as mso-*
+          // dropped). data-tp-style carries the text as written; html.js fromEditor()
+          // puts it back into `style`.
+          renderHTML: (a) => (a.style ? { style: a.style, 'data-tp-style': a.style } : {}),
+        },
+      },
+    }))
+    for (const [type, names] of Object.entries(LEGACY_ATTRS)) {
+      out.push({ types: [type], attributes: Object.fromEntries(names.map((n) => [n, plainAttr(n)])) })
+    }
+    // Text written straight into a cell, <div> or the document has no <p> of its own:
+    // it is parsed into a paragraph marked "bare" (see html.js), which is written back
+    // without the <p>. Enter makes an ordinary paragraph.
+    out.push({
+      types: ['paragraph'],
+      attributes: {
+        bare: {
+          default: null,
+          keepOnSplit: false,
+          parseHTML: (el) => (el.hasAttribute('data-tp-bare') ? true : null),
+          renderHTML: (a) => (a.bare ? { 'data-tp-bare': '' } : {}),
+        },
+      },
+    })
+    return out
+  },
+})
+
+// A generic <div> (not a data-tp one): a container that keeps its attributes.
+export const TpDiv = Node.create({
+  name: 'tpDiv',
+  group: 'block',
+  content: 'block+',
+  defining: true,
+  parseHTML() {
+    return [{ tag: 'div', priority: 40, getAttrs: (el) => (el.hasAttribute('data-tp') ? false : null) }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['div', HTMLAttributes, 0]
+  },
+})
+
+// Tables. One the editor made has a <colgroup> and a computed min-width (TipTap's
+// default, unchanged); a table written without a <colgroup> is written back without one.
+export const TpTable = Table.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      colgroup: {
+        default: true,
+        parseHTML: (el) => [...el.children].some((c) => c.tagName === 'COLGROUP'),
+        renderHTML: () => ({}),
+      },
+    }
+  },
+  renderHTML(props) {
+    if (props.node.attrs.colgroup) return this.parent(props)
+    return ['table', mergeAttributes(this.options.HTMLAttributes, props.HTMLAttributes), ['tbody', 0]]
+  },
+})
+
+// Cells keep the `align` attribute as written. TipTap's own `align` turns it into
+// style="text-align"; a text-align in `style` stays in the cell's style.
+const cellAttrs = (parent) => {
+  const attrs = { ...parent }
+  delete attrs.align
+  return attrs
+}
+export const TpTableCell = TableCell.extend({
+  addAttributes() {
+    return cellAttrs(this.parent?.())
+  },
+})
+export const TpTableHeader = TableHeader.extend({
+  addAttributes() {
+    return cellAttrs(this.parent?.())
+  },
 })
 
 // Table rows can repeat for each item of a list.

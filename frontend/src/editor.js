@@ -1,14 +1,10 @@
 import { Editor } from '@tiptap/core'
-import StarterKit from '@tiptap/starter-kit'
-import TextAlign from '@tiptap/extension-text-align'
-import { TextStyle, Color, FontFamily, FontSize } from '@tiptap/extension-text-style'
-import Highlight from '@tiptap/extension-highlight'
-import Image from '@tiptap/extension-image'
-import { Table, TableCell, TableHeader } from '@tiptap/extension-table'
 import { Placeholder } from '@tiptap/extensions'
 import BubbleMenu from '@tiptap/extension-bubble-menu'
 
-import { TpVariable, TpConstant, TpDynamic, TpBlock, TpRepeat, TpIf, TpTableRow, BraceTrigger, TpTextDirection, firstStrong } from './extensions.js'
+import { BraceTrigger, firstStrong } from './extensions.js'
+import { schemaExtensions } from './schema.js'
+import { toEditor, fromEditor, prettyHTML, lostParts } from './html.js'
 import { icons } from './icons.js'
 
 export const PRESETS = {
@@ -17,7 +13,7 @@ export const PRESETS = {
     'bold', 'italic', 'underline', 'strike', 'color', 'highlight', 'clear', '|',
     'alignLeft', 'alignCenter', 'alignRight', 'alignJustify', 'textDirection', '|',
     'bulletList', 'orderedList', 'blockquote', 'hr', '/', 'link', 'image', 'table', '|',
-    'variable', 'constant', 'dynamic', 'block', 'repeat', 'condition', '>', 'preview', 'fullscreen',
+    'variable', 'constant', 'dynamic', 'block', 'repeat', 'condition', '>', 'source', 'preview', 'fullscreen',
   ],
   simple: [
     'undo', 'redo', '|', 'blockType', '|', 'bold', 'italic', 'underline', '|',
@@ -35,6 +31,42 @@ const OP_LABELS = {
   truthy: 'has a value', falsy: 'is empty', eq: 'equals', ne: 'does not equal', gt: 'is greater than',
   gte: 'is at least', lt: 'is less than', lte: 'is at most', contains: 'contains',
 }
+// Toolbar items that stay enabled in HTML source mode.
+const SOURCE_MODE_ITEMS = ['source', 'preview', 'fullscreen']
+
+// The toolbar's items: the `source` item only when it is allowed (config.source), and
+// then always, even with a preset or toolbar list that leaves it out.
+export function toolbarItems(items, allowSource) {
+  const list = items.filter((i) => i !== 'source')
+  if (!allowSource) return list
+  const at = items.indexOf('source')
+  if (at >= 0) return items.slice()
+  const preview = list.indexOf('preview')
+  if (preview >= 0) return [...list.slice(0, preview), 'source', ...list.slice(preview)]
+  return list.includes('>') ? [...list, 'source'] : [...list, '>', 'source']
+}
+
+// The CodeMirror code view (templates-pro-source.js) is loaded once, on first use.
+let sourceViewLoad = null
+function loadSourceView(url) {
+  if (window.TemplatesProSource) return Promise.resolve(window.TemplatesProSource)
+  if (!url) return Promise.resolve(null)
+  if (!sourceViewLoad) {
+    sourceViewLoad = new Promise((resolve) => {
+      const script = document.createElement('script')
+      script.src = url
+      script.async = true
+      script.onload = () => resolve(window.TemplatesProSource || null)
+      script.onerror = () => {
+        sourceViewLoad = null
+        resolve(null)
+      }
+      document.head.append(script)
+    })
+  }
+  return sourceViewLoad
+}
+
 const FONT_SIZES = ['8pt', '9pt', '10pt', '11pt', '12pt', '14pt', '16pt', '18pt', '20pt', '24pt', '28pt', '36pt']
 
 const h = (tag, props = {}, ...children) => {
@@ -108,29 +140,8 @@ export class TemplateEditor {
 
     const ctx = this
     const extensions = [
-      StarterKit.configure({
-        heading: { levels: [1, 2, 3, 4] },
-        link: { openOnClick: false, autolink: true, protocols: ['mailto', 'tel'] },
-      }),
-      TextStyle,
-      Color,
-      FontFamily,
-      FontSize,
-      Highlight.configure({ multicolor: true }),
-      TextAlign.configure({ types: ['heading', 'paragraph'] }),
-      TpTextDirection,
-      Image.configure({ allowBase64: true }),
-      Table.configure({ resizable: false }),
-      TpTableRow,
-      TableHeader,
-      TableCell,
+      ...schemaExtensions(ctx),
       Placeholder.configure({ placeholder: c.placeholder || 'Start writing… type {{ to insert a field' }),
-      TpVariable.configure({ ctx }),
-      TpConstant.configure({ ctx }),
-      TpDynamic.configure({ ctx }),
-      TpBlock.configure({ ctx }),
-      TpRepeat.configure({ ctx }),
-      TpIf.configure({ ctx }),
       BraceTrigger.configure({ ctx }),
     ]
     if (preset === 'minimal') {
@@ -140,7 +151,7 @@ export class TemplateEditor {
     this.editor = new Editor({
       element: this.page,
       extensions,
-      content: (this.textarea && this.textarea.value.trim()) || '',
+      content: toEditor((this.textarea && this.textarea.value.trim()) || ''),
       editorProps: {
         handlePaste: (view, event) => this.handleImageFiles(event, event.clipboardData && event.clipboardData.files),
         handleDrop: (view, event, slice, moved) => {
@@ -153,7 +164,7 @@ export class TemplateEditor {
       onSelectionUpdate: () => this.updateToolbar(),
       onTransaction: () => this.updateToolbar(),
     })
-    this.buildToolbar(c.toolbar || PRESETS[preset])
+    this.buildToolbar(toolbarItems(c.toolbar || PRESETS[preset], !!c.source))
     this.watchTypeFields()
     this.applyDirection()
     // Node views render before `this.editor` exists; re-render them now that
@@ -165,15 +176,111 @@ export class TemplateEditor {
     })
   }
 
+  // The document's HTML as it is stored: TipTap's output without the editor's helpers.
+  html() {
+    return this.editor.isEmpty ? '' : fromEditor(this.editor.getHTML())
+  }
+
+  // What the form saves and the preview shows: the source text in source mode.
+  currentHTML() {
+    return this.sourceMode && this.code ? this.code.getValue() : this.html()
+  }
+
   sync() {
-    if (this.textarea) this.textarea.value = this.editor.isEmpty ? '' : this.editor.getHTML()
+    if (this.textarea) this.textarea.value = this.currentHTML()
     this.updateStatus()
   }
 
   destroy() {
     this.closePopover()
+    if (this.code) this.code.destroy()
     this.editor.destroy()
     this.shell.remove()
+  }
+
+  // ------------------------------------------------------------- HTML source
+  async toggleSource() {
+    if (this._sourceBusy) return
+    this._sourceBusy = true
+    try {
+      if (this.sourceMode) await this.leaveSource()
+      else await this.enterSource()
+    } finally {
+      this._sourceBusy = false
+    }
+  }
+
+  async enterSource() {
+    this.closePopover()
+    const text = prettyHTML(this.html())
+    this.sourcePane = h('div', { class: 'tp-source', dir: 'ltr' }, h('div', { class: 'tp-source__loading' }, 'Loading the HTML source…'))
+    this.page.hidden = true
+    this.surface.append(this.sourcePane)
+    this.sourceMode = true
+    this.shell.classList.add('tp-editor--source')
+    this.setToolbarForSource(true)
+    const lib = await loadSourceView(this.config.sourceViewUrl)
+    this.sourcePane.innerHTML = ''
+    const onChange = () => this.sync()
+    if (lib) {
+      this.code = lib.create(this.sourcePane, { doc: text, onChange })
+    } else {
+      // Without the CodeMirror file (not built, blocked...): a plain text box.
+      const ta = h('textarea', { class: 'tp-source__text', dir: 'ltr', spellcheck: 'false', wrap: 'off', 'aria-label': 'HTML source', onInput: onChange })
+      ta.value = text
+      this.sourcePane.append(ta)
+      this.code = { dom: ta, getValue: () => ta.value, setValue: (v) => { ta.value = v }, focus: () => ta.focus(), destroy: () => ta.remove() }
+    }
+    this.sync()
+    this.code.focus()
+  }
+
+  async leaveSource() {
+    const src = this.code.getValue()
+    this.editor.commands.setContent(toEditor(src), { emitUpdate: false })
+    const lost = lostParts(src, this.html())
+    if (lost.length) {
+      const shown = lost.slice(0, 12)
+      const btn = this.toolbar.querySelector('[data-name="source"]')
+      const v = await this.dialog({
+        title: 'Some HTML is not supported by the editor',
+        message: h('div', {},
+          h('p', {}, 'Switching back to the editor will remove:'),
+          h('ul', {}, shown.map((x) => h('li', {}, x))),
+          lost.length > shown.length ? h('p', {}, `…and ${lost.length - shown.length} more.`) : null),
+        fields: [],
+        submitLabel: 'Remove and continue',
+        cancelLabel: 'Back to source',
+        anchor: btn ? btn.getBoundingClientRect() : null,
+      })
+      if (!v) {
+        this.code.focus()
+        return
+      }
+    }
+    this.code.destroy()
+    this.code = null
+    this.sourcePane.remove()
+    this.sourcePane = null
+    this.sourceMode = false
+    this.page.hidden = false
+    this.shell.classList.remove('tp-editor--source')
+    this.setToolbarForSource(false)
+    this.refreshViews()
+    this.sync()
+    this.editor.commands.focus()
+  }
+
+  setToolbarForSource(on) {
+    for (const el of this.toolbar.querySelectorAll('button, select, input')) {
+      if (SOURCE_MODE_ITEMS.includes(el.getAttribute('data-name'))) continue
+      el.disabled = on
+    }
+    const btn = this.toolbar.querySelector('[data-name="source"]')
+    if (btn) {
+      btn.classList.toggle('is-active', on)
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false')
+    }
   }
 
   // ------------------------------------------------------------- types
@@ -400,6 +507,11 @@ export class TemplateEditor {
 
   updateStatus() {
     if (!this.status) return
+    if (this.sourceMode) {
+      this.status.innerHTML = ''
+      this.status.append(h('span', { class: 'tp-status__hint' }, 'HTML source: press </> again to go back to the editor'))
+      return
+    }
     const invalid = this.shell.querySelectorAll('.tp-chip--invalid, .tp-section--invalid, .tp-blocknode--missing').length
     const types = this.activeTypes().map((t) => t.label).join(', ')
     this.status.innerHTML = ''
@@ -543,6 +655,7 @@ export class TemplateEditor {
       condition: () => this.button('condition', { icon: icons.condition, label: 'Condition', title: 'Show the selected content only if…', text: true, run: () => this.insertCondition() }),
       insert: () => this.button('insert', { icon: icons.plus, label: 'Insert field', text: true, run: () => this.openPicker({}) }),
       preview: () => (this.config.previewUrl ? this.button('preview', { icon: icons.eye, label: 'Preview', text: true, run: () => this.preview() }) : null),
+      source: () => this.button('source', { icon: icons.source, label: 'HTML source', run: () => this.toggleSource() }),
       fullscreen: () => this.button('fullscreen', { icon: icons.expand, label: 'Full screen', run: () => this.shell.classList.toggle('tp-editor--fullscreen') }),
     }
     let group = h('div', { class: 'tp-group' })
@@ -586,6 +699,8 @@ export class TemplateEditor {
 
   // ------------------------------------------------------------- popovers
   closePopover() {
+    const cancel = this.popoverCancel
+    this.popoverCancel = null
     if (this.popoverObserver) {
       this.popoverObserver.disconnect()
       this.popoverObserver = null
@@ -594,6 +709,7 @@ export class TemplateEditor {
       this.popover.remove()
       this.popover = null
     }
+    if (cancel) cancel()
   }
 
   showPopover(el, anchorRect) {
@@ -634,10 +750,17 @@ export class TemplateEditor {
     }
   }
 
-  dialog({ title, fields, submitLabel = 'Apply', extraButtons = [], anchor }) {
+  dialog({ title, message, fields, submitLabel = 'Apply', cancelLabel = 'Cancel', extraButtons = [], anchor }) {
     return new Promise((resolve) => {
+      // Closing the popover any other way (a click outside it) counts as Cancel.
+      const done = (v) => {
+        this.popoverCancel = null
+        this.closePopover()
+        resolve(v)
+      }
       const form = h('form', { class: 'tp-dialog' })
       form.append(h('div', { class: 'tp-dialog__title' }, title))
+      if (message) form.append(h('div', { class: 'tp-dialog__message' }, message))
       const inputs = {}
       for (const f of fields) {
         let input
@@ -663,30 +786,28 @@ export class TemplateEditor {
       sync()
       const actions = h('div', { class: 'tp-dialog__actions' })
       for (const b of extraButtons) {
-        actions.append(h('button', { type: 'button', class: `tp-mini ${b.danger ? 'tp-mini--danger' : ''}`, onClick: () => { this.closePopover(); resolve({ __action: b.action }) } }, b.label))
+        actions.append(h('button', { type: 'button', class: `tp-mini ${b.danger ? 'tp-mini--danger' : ''}`, onClick: () => done({ __action: b.action }) }, b.label))
       }
       actions.append(
-        h('button', { type: 'button', class: 'tp-mini', onClick: () => { this.closePopover(); resolve(null) } }, 'Cancel'),
+        h('button', { type: 'button', class: 'tp-mini', onClick: () => done(null) }, cancelLabel),
         h('button', { type: 'submit', class: 'tp-mini tp-mini--primary' }, submitLabel),
       )
       form.append(actions)
       form.addEventListener('submit', (e) => {
         e.preventDefault()
-        const v = values()
-        this.closePopover()
-        resolve(v)
+        done(values())
       })
       form.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           e.preventDefault()
-          this.closePopover()
-          resolve(null)
+          done(null)
         }
       })
       // Wrap the <form>: inputs named e.g. "style" would shadow form.style.
       const wrap = h('div', { class: 'tp-dialog-wrap' }, form)
       this.showPopover(wrap, anchor || this.caretRect())
-      const first = form.querySelector('input, select')
+      this.popoverCancel = () => resolve(null)
+      const first = form.querySelector('input, select') || form.querySelector('button[type=submit]')
       first && first.focus()
     })
   }
@@ -1060,7 +1181,16 @@ export class TemplateEditor {
     })
     if (!v) return
     if (v.__action === 'unlink' || !v.href) return this.editor.chain().focus().extendMarkRange('link').unsetLink().run()
-    this.editor.chain().focus().extendMarkRange('link').setLink({ href: v.href.trim() }).run()
+    // A web link opens in a new tab (as before); a link's own target, rel and style stay.
+    const href = v.href.trim()
+    const old = this.editor.getAttributes('link')
+    const web = /^https?:/i.test(href)
+    this.editor.chain().focus().extendMarkRange('link').setLink({
+      ...old,
+      href,
+      target: old.href ? old.target : web ? '_blank' : null,
+      rel: old.href ? old.rel : web ? 'noopener noreferrer nofollow' : null,
+    }).run()
   }
 
   async insertImage() {
@@ -1158,7 +1288,7 @@ export class TemplateEditor {
       return Array.isArray(v) ? v[0] : v
     }
     const payload = {
-      body: this.editor.getHTML(),
+      body: this.currentHTML(),
       template_type: types.length === 1 ? types[0].key : (types[0] && types[0].key) || '',
       theme: field('theme') || this.config.previewTheme || '',
       header_block: field('header_block') || '',

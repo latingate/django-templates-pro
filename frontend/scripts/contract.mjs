@@ -1,11 +1,15 @@
 // Contract check between the editor and the Python compiler.
 //
 // 1. Parses every sample template/block through the real TipTap schema
-//    (with our custom nodes) and serialises it back with getHTML(), exactly
-//    like the browser does.
+//    (src/schema.js, the one the browser uses) and serialises it back with
+//    getHTML(), exactly like the browser does (including html.js's handling of
+//    text without a <p>).
 // 2. Writes the results to tests/fixtures/editor_roundtrip/*.html.
 // tests/test_contract.py then compiles each file and asserts the output is
 // identical to compiling the original sample.
+// 3. Does the same for the email signatures of tests/fixtures/signatures/
+//    (output: editor_roundtrip/signatures--*.html); test_contract.py checks that
+//    they come back unchanged.
 //
 //   npm run contract
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs'
@@ -19,34 +23,30 @@ for (const k of ['window', 'document', 'navigator', 'Node', 'HTMLElement', 'DOMP
 }
 
 const { Editor } = await import('@tiptap/core')
-const StarterKit = (await import('@tiptap/starter-kit')).default
-const TextAlign = (await import('@tiptap/extension-text-align')).default
-const { TextStyle, Color, FontFamily, FontSize } = await import('@tiptap/extension-text-style')
-const Highlight = (await import('@tiptap/extension-highlight')).default
-const Image = (await import('@tiptap/extension-image')).default
-const { Table, TableCell, TableHeader } = await import('@tiptap/extension-table')
-const ext = await import('../src/extensions.js')
+const { schemaExtensions } = await import('../src/schema.js')
+const { toEditor, fromEditor } = await import('../src/html.js')
 
 const here = dirname(fileURLToPath(import.meta.url))
 const samples = join(here, '../../example/demo/samples')
+const signatures = join(here, '../../tests/fixtures/signatures')
 const out = join(here, '../../tests/fixtures/editor_roundtrip')
 mkdirSync(out, { recursive: true })
 
-const extensions = [
-  StarterKit.configure({ heading: { levels: [1, 2, 3, 4] }, link: { openOnClick: false } }),
-  TextStyle, Color, FontFamily, FontSize, Highlight.configure({ multicolor: true }),
-  TextAlign.configure({ types: ['heading', 'paragraph'] }), Image.configure({ allowBase64: true }),
-  Table.configure({ resizable: false }), ext.TpTableRow, TableHeader, TableCell,
-  ext.TpVariable, ext.TpConstant, ext.TpDynamic, ext.TpBlock, ext.TpRepeat, ext.TpIf, ext.TpTextDirection,
-]
+export function roundtrip(src) {
+  const editor = new Editor({ extensions: schemaExtensions(), content: toEditor(src), element: document.createElement('div') })
+  const html = fromEditor(editor.getHTML())
+  editor.destroy()
+  return html
+}
 
+const sources = [
+  ...['templates', 'blocks', 'gallery'].map((kind) => [kind, join(samples, kind)]),
+  ['signatures', signatures],
+]
 let n = 0
-for (const kind of ['templates', 'blocks', 'gallery']) {
-  for (const file of readdirSync(join(samples, kind)).filter((f) => f.endsWith('.html'))) {
-    const src = readFileSync(join(samples, kind, file), 'utf8')
-    const editor = new Editor({ extensions, content: src, element: document.createElement('div') })
-    writeFileSync(join(out, `${kind}--${file}`), editor.getHTML())
-    editor.destroy()
+for (const [kind, dir] of sources) {
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.html'))) {
+    writeFileSync(join(out, `${kind}--${file}`), roundtrip(readFileSync(join(dir, file), 'utf8')))
     n++
   }
 }

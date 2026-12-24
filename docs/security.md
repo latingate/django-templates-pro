@@ -49,6 +49,18 @@ and relative URLs, allows images only from `http(s)`, relative paths and
 raster `data:` URIs, and adds `rel="noopener noreferrer"` to `target=_blank`
 links. Stored bodies are sanitised on save.
 
+Email HTML (the editor's HTML source mode) adds no way around this. The
+legacy table attributes are allowed only on their tags and only with
+checked values: `width`/`height` a number or a percentage, `border`,
+`cellpadding` and `cellspacing` a small number, `bgcolor` a `#hex` or a colour
+name, `align`/`valign` one of their keywords. Every `style` goes through the
+same property allowlist (which adds `display`, `background`, `min-height`,
+`max-height`, `border-spacing`, `table-layout`, `text-indent` and Outlook's
+`mso-line-height-rule`, `mso-table-lspace`, `mso-table-rspace`); a value with
+`url(`, `expression`, `javascript:`, `@import`, a backslash, a comment or `<`/`>`
+is dropped. Event handlers (`on…`) are never allowed. `tests/test_source_view.py`
+tries these vectors.
+
 ## 5. Typst PDF generation
 
 The default PDF engine turns the sanitised HTML into Typst source, which is
@@ -99,6 +111,11 @@ a URL and returns `{"string": bytes, "mime_type": str}`.
   PNG, JPEG and GIF, recognised by their first bytes (never SVG, which can
   carry scripts), up to `IMAGE_MAX_SIZE`, and saves them under a random name
   in `IMAGE_UPLOAD_TO`; the client's file name is not used.
+- The editor's HTML source mode is offered to users who pass
+  `SOURCE_PERMISSION` (same values and default as `UPLOAD_PERMISSION`) when
+  the widget knows the request (the package admin, `TemplateEditorAdminMixin`,
+  `bind_request()`). It is a convenience, not a boundary: HTML from source mode
+  is sanitised like any other.
 - Your own pages that save user-written templates should call
   `full_clean()`, or `compile_html()` and check `.errors`.
 

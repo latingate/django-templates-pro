@@ -7,6 +7,25 @@ from django.utils.translation import gettext_lazy as _
 
 from .forms import DocumentTemplateForm, TemplateBlockForm
 from .models import DocumentTemplate, GeneratedDocument, SiteConstant, TemplateBlock
+from .widgets import bind_request
+
+
+class TemplateEditorAdminMixin:
+    """Give the editor widgets of a ModelAdmin's form the request, so the HTML source mode
+    follows ``SOURCE_PERMISSION`` per user. Add it to your own ``ModelAdmin`` classes that
+    use :class:`~templates_pro.widgets.TemplateEditorWidget`."""
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+
+        class RequestForm(form):
+            def __init__(self, *args, **kw):
+                super().__init__(*args, **kw)
+                bind_request(self, request)
+
+        RequestForm.__name__ = form.__name__
+        RequestForm.__qualname__ = form.__qualname__
+        return RequestForm
 
 
 def _preview_url(obj, fmt):
@@ -17,7 +36,7 @@ def _preview_url(obj, fmt):
 
 
 @admin.register(DocumentTemplate)
-class DocumentTemplateAdmin(admin.ModelAdmin):
+class DocumentTemplateAdmin(TemplateEditorAdminMixin, admin.ModelAdmin):
     form = DocumentTemplateForm
     list_display = ("name", "type_label", "theme", "formats", "is_default", "is_active",
                     "version", "updated_at", "preview_links")
@@ -76,7 +95,7 @@ class DocumentTemplateAdmin(admin.ModelAdmin):
 
 
 @admin.register(TemplateBlock)
-class TemplateBlockAdmin(admin.ModelAdmin):
+class TemplateBlockAdmin(TemplateEditorAdminMixin, admin.ModelAdmin):
     form = TemplateBlockForm
     list_display = ("name", "slug", "category", "types", "used_count", "is_active", "updated_at")
     list_filter = ("category", "is_active")

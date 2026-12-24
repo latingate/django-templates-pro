@@ -40,7 +40,11 @@ def uploads_enabled() -> bool:
 
 def can_upload(request) -> bool:
     """Whether the request's user may upload images (see the module docstring)."""
-    rule = tp_settings.UPLOAD_PERMISSION
+    return check_permission(tp_settings.UPLOAD_PERMISSION, request)
+
+
+def check_permission(rule, request) -> bool:
+    """Apply a permission setting (``UPLOAD_PERMISSION``, ``SOURCE_PERMISSION``) to a request."""
     user = getattr(request, "user", None)
     if rule is False or user is None or not user.is_authenticated:
         return False

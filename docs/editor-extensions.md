@@ -17,7 +17,9 @@ TipTap's own, current catalogue is at
 
 ## TipTap extensions in the bundle
 
-`frontend/src/editor.js` loads these. "Toolbar item" is the name used in the
+`frontend/src/schema.js` lists the ones that decide which HTML the editor keeps
+(`editor.js` adds Placeholder, BubbleMenu and BraceTrigger; the contract check
+`scripts/contract.mjs` uses the same list). "Toolbar item" is the name used in the
 widget's `toolbar` option ([editor.md](editor.md#toolbar-items)).
 
 ### From StarterKit
@@ -37,10 +39,10 @@ all of it, with headings limited to levels 1 to 4.
 | ListKeymap | Backspace and Delete behave well inside lists | |
 | HorizontalRule | a divider line | `hr` |
 | HardBreak | a line break inside a paragraph | Shift+Enter |
-| Link | links; typed URLs become links; `mailto:` and `tel:` are allowed | `link` |
+| Link | links; typed URLs become links; `mailto:` and `tel:` are allowed; no default `target`/`rel` (a link keeps what was written; the link dialog sets them on new web links) | `link` |
 | UndoRedo | the undo history | `undo`, `redo` |
 | Dropcursor, Gapcursor | a marker where dragged content will land; a cursor beside a table | |
-| TrailingNode | keeps an empty paragraph after a final table or block | |
+| TrailingNode | keeps an empty paragraph after a final table or block (left out of the saved HTML) | |
 
 ### Added to StarterKit
 
@@ -52,8 +54,8 @@ all of it, with headings limited to levels 1 to 4.
 | FontFamily | `@tiptap/extension-text-style` | font ([editor.md](editor.md#fonts)) | `fontFamily` |
 | FontSize | `@tiptap/extension-text-style` | font size | `fontSize` |
 | Highlight | `@tiptap/extension-highlight` | background highlight, in any colour | `highlight` |
-| Image | `@tiptap/extension-image` | images by URL or pasted as a data URI | `image` |
-| Table, TableHeader, TableCell | `@tiptap/extension-table` | tables with header rows and merged cells; columns are not resizable | `table` |
+| Image | `@tiptap/extension-image` | images by URL or pasted as a data URI; inline, so they can sit in text and in links | `image` |
+| Table, TableHeader, TableCell | `@tiptap/extension-table` | tables with header rows and merged cells; columns are not resizable (used as `TpTable`, `TpTableHeader`, `TpTableCell`, below) | `table` |
 | Placeholder | `@tiptap/extensions` | the hint in an empty editor | the widget's `placeholder` option |
 | BubbleMenu | `@tiptap/extension-bubble-menu` | the small menu on selected text, in the `minimal` preset only | |
 
@@ -75,8 +77,19 @@ These are in `frontend/src/extensions.js`. Their HTML is the
 | `TpRepeat` | a section repeated for each item of a list: `<div data-tp="repeat">` | `repeat` |
 | `TpIf` | a section shown only when a condition holds: `<div data-tp="if">` | `condition` |
 | `TpTableRow` | TipTap's TableRow with the repeat attributes: `<tr data-tp-repeat>` | `table` → *Repeat this row for each item…* |
-| `TpTextDirection` | `dir="rtl"` or `dir="ltr"` on paragraphs, headings, lists, list items, quotes and table cells | `textDirection` |
+| `TpTable` | TipTap's Table; a table written without a `<colgroup>` is written back without one | `table` |
+| `TpTableCell`, `TpTableHeader` | TipTap's cells, keeping the `align` attribute as written | `table` |
+| `TpEmailAttrs` | email HTML: `style` as written, the legacy table attributes, `border` on images, and paragraphs marked "bare" (text without a `<p>`) | `source` ([editor.md](editor.md#html-source)) |
+| `TpDiv` | a generic `<div>` that stays a `div` | `source` |
+| `TpTextDirection` | `dir="rtl"` or `dir="ltr"` on paragraphs, headings, lists, list items, quotes, table cells, tables and `div`s | `textDirection` |
 | `BraceTrigger` | opens the picker when the user types `{{` | |
+
+`frontend/src/html.js` handles the HTML on its way in and out of TipTap
+(`toEditor`, `fromEditor`: text without a `<p>`, styles as written) and holds the
+source mode's helpers (`prettyHTML`, `lostParts`). The source mode's code view is
+CodeMirror 6 (`@codemirror/view`, `state`, `language`, `commands` and
+`@lezer/html`, all MIT), built into its own file by `vite.source.config.js` and
+loaded on first use (`frontend/src/source-view.js`).
 
 ## Other TipTap extensions
 
@@ -146,9 +159,10 @@ example:
 1. **Install it**, when its package is not installed yet:
    `cd frontend && npm install @tiptap/extension-…`. FontFamily needed no
    install: it is in `@tiptap/extension-text-style`.
-2. **Load it.** Import it in `frontend/src/editor.js` and add it to the
-   `extensions` list in `build()`. Add it to the same list in
-   `frontend/scripts/contract.mjs`.
+2. **Load it.** Import it in `frontend/src/schema.js` and add it to the list in
+   `schemaExtensions()`. The editor (`editor.js`) and the contract check
+   (`frontend/scripts/contract.mjs`) both use that list. An extension that only
+   changes how the editor behaves goes in `build()` of `editor.js` instead.
 3. **Give it a toolbar item** in `defs` of `buildToolbar()` in `editor.js`, and
    add the item to a preset in `PRESETS` if it should show by default. Data the item
    needs comes from `widgets.editor_config()`; the font list is its `fonts` key.
@@ -162,7 +176,7 @@ example:
    literals by `tfont()`.
 6. **Test it**: the sanitiser in `tests/test_compiler.py`, the converters next
    to `tests/test_fonts.py`, then
-   `npm run build && npm run contract` and `pytest`.
+   `npm run build && npm run contract && npm test` and `pytest`.
 7. **Document it**: [editor.md](editor.md), this page and the changelog.
 
 [development.md](development.md#editor-bundle) has the build commands.

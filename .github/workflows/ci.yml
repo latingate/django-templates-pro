@@ -45,6 +45,7 @@ jobs:
           npm ci || npm install
           npm run build
           npm run contract
+          npm test
       - name: Built bundle is committed and up to date
         run: git diff --exit-code -- src/templates_pro/static/templates_pro/editor tests/fixtures
 

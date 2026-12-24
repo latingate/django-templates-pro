@@ -1,5 +1,48 @@
 # Changelog
 
+## Unreleased (0.9.0)
+
+- **HTML source mode in the editor.** A new toolbar item, `source` (`</>`, "HTML source"),
+  switches the editor to the document's HTML and back. The HTML is shown indented, with line
+  numbers and colours (CodeMirror 6, in a separate file, `templates-pro-source.js`, loaded the
+  first time source mode is opened; a plain text box if it cannot be loaded). Fields, blocks,
+  repeats and conditions appear in their stored form, never as template syntax. Every other
+  toolbar item except Preview and Full screen is disabled meanwhile, and the form field
+  always holds what the source view shows. Going back warns, with the list, when the editor
+  would remove part of the HTML ("Back to source" or "Remove and continue"). Source mode is
+  always left to right.
+- `source` is in the `full` preset. New widget options `source` (`None` = `EDITOR["source"]`)
+  and `request`; new `EDITOR["source"]` (`None` = with the `full` preset only, `True` = every
+  preset). New setting `SOURCE_PERMISSION` (same values as `UPLOAD_PERMISSION`, same default),
+  checked when the widget knows the request: the package admin passes it; for your own admin
+  classes there is `templates_pro.admin.TemplateEditorAdminMixin`, for your own views
+  `templates_pro.widgets.bind_request(form, request)`. New system check `templates_pro.E008`.
+  New editor config keys `source` and `sourceViewUrl`.
+- **Email HTML survives the editor** (email signatures above all): inline `style` is kept as
+  written on blocks, cells, tables, rows, images, links and inline formatting (before, the
+  browser rewrote it: colours became `rgb()`, shorthands were expanded, unknown properties
+  such as `mso-*` were dropped); tables, rows and cells keep `width`, `height`, `align`,
+  `valign`, `bgcolor` (and `cellpadding`, `cellspacing`, `border` on tables); images keep
+  `border`; `<div>` stays a `div`; text written straight in a cell, `div` or the document
+  gets no `<p>` around it; a table written without a `<colgroup>` gets none. The sanitiser
+  allows the same, with checked values, plus the style properties `display`, `background`,
+  `min-height`, `max-height`, `border-spacing`, `table-layout`, `text-indent`,
+  `mso-line-height-rule`, `mso-table-lspace` and `mso-table-rspace`. PDF and DOCX ignore the
+  legacy table attributes (they follow the same settings written in `style`).
+- Images in the editor are inline, so they can sit in a line of text or inside a link
+  (`<a><img></a>`). Before, an image in a paragraph was moved out of it, leaving an empty
+  paragraph.
+- New links get no `target`/`rel` by default unless they are web links made with the link
+  dialog (as before: `target="_blank"`); a link keeps the `target` and `rel` it was written
+  with. Toolbar colours are saved as `#rrggbb` instead of `rgb(…)`. The empty paragraph that
+  TipTap keeps after a final table is no longer saved.
+- Docs: "HTML source" and "Supported HTML" in editor.md; settings.md, security.md,
+  html-contract.md, editor-extensions.md, troubleshooting.md and development.md updated.
+- Development: `frontend/src/schema.js` holds the editor's schema list (shared by the editor
+  and `npm run contract`); `frontend/src/html.js` the HTML in/out handling; `npm run build`
+  also builds `templates-pro-source.js` (`vite.source.config.js`); new `npm test`. Round-trip
+  fixtures for email signatures in `tests/fixtures/signatures/`.
+
 ## 0.8.0 — 2026-12-21
 
 - **Image upload in the editor.** The Image dialog has a file field, and image files pasted

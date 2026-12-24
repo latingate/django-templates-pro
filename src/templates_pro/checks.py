@@ -48,14 +48,16 @@ def check_templates_pro(app_configs=None, **kwargs):
             hint=("Use a CSS font-family value of plain font names, for example "
                   "'Arial, \"Noto Sans\", sans-serif', or {'label': ..., 'family': ...}."),
             id="templates_pro.E005"))
-    rule = tp_settings.UPLOAD_PERMISSION
-    if not (rule is None or rule is False or callable(rule)
-            or (isinstance(rule, str) and rule.count(".") == 1)):
-        messages.append(Error(
-            f"TEMPLATES_PRO['UPLOAD_PERMISSION'] = {rule!r} is not a valid value.",
-            hint=("Use a permission such as 'templates_pro.change_documenttemplate', None "
-                  "(any logged-in user), a callable(request) -> bool, or False (uploads off)."),
-            id="templates_pro.E006"))
+    for name, off, code in (("UPLOAD_PERMISSION", "uploads off", "E006"),
+                            ("SOURCE_PERMISSION", "source mode off", "E008")):
+        rule = getattr(tp_settings, name)
+        if not (rule is None or rule is False or callable(rule)
+                or (isinstance(rule, str) and rule.count(".") == 1)):
+            messages.append(Error(
+                f"TEMPLATES_PRO[{name!r}] = {rule!r} is not a valid value.",
+                hint=("Use a permission such as 'templates_pro.change_documenttemplate', None "
+                      f"(any logged-in user), a callable(request) -> bool, or False ({off})."),
+                id=f"templates_pro.{code}"))
     size = tp_settings.IMAGE_MAX_SIZE
     if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
         messages.append(Error(
